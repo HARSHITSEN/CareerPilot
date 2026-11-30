@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-11-30 · Current phase: **5 - Job intelligence (complete)** · Next: **Phase 6 - Application automation**_
+_Last updated: 2026-12-01 · Current phase: **6 - Application automation (complete)** · Next: **Phase 7 - Communication (Gmail)**_
 
 ## Phase overview
 
@@ -11,11 +11,21 @@ _Last updated: 2026-11-30 · Current phase: **5 - Job intelligence (complete)** 
 | 3 | Ollama integration, model config, embeddings, resume intelligence, job matching | ✅ Complete |
 | 4 | Common job model, LinkedIn/Naukri/other adapters, hiring-post search strategy, de-duplication | ✅ Complete |
 | 5 | Ghost-job & scam detection, company research, salary intelligence | ✅ Complete |
-| 6 | Tailored resumes, cover letters, application engine, approval center, CRM, BullMQ | ⏳ Next |
-| 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | Planned |
+| 6 | Tailored resumes, cover letters, application engine, approval center, CRM, task queue | ✅ Complete |
+| 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | ⏳ Next |
 | 8 | Interview prep, mock interviews, Google Calendar | Planned |
 | 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | Planned |
 | 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+
+## Completed (Phase 6)
+
+- **Application pipeline (approval-first):** when automation is running, each scheduled run (every *search frequency* hours, or "Run now") does discovery → verification → candidate selection → preparation. A job is only selected when its match score reaches your minimum, its latest verification is safe to automate (Verified/Likely active, low scam risk, enough confidence), it passes your salary, location and platform rules, and it has no application yet. Daily and weekly limits count only applications automation prepared. Every skipped job is recorded with its reason in the run summary.
+- **Never submits for you.** No current source permits automated applications, so prepared applications wait in the **approval queue** whatever the mode. Approve → "Ready to apply" with the official link; apply yourself, then click "I've applied". "Not interested" withdraws it. The app says this on every application.
+- **Prepared documents:** a tailored resume version (verified profile only, ordered for the job) and a cover letter assembled sentence by sentence from your verified facts (current role, years, skills the job asks for, two of your own bullet points, notice period). Missing facts are omitted, never invented. No AI rewriting is applied to the letter, so it cannot introduce claims. Both download as simple ATS-friendly **DOCX** files or can be copied.
+- **Durable task queue on PostgreSQL** (no Redis needed): idempotent tasks (one application per job, even on retries), atomic claiming, exponential backoff (30 s, 60 s, 120 s… capped at 1 h), recovery of tasks interrupted by a restart, and immediate cancellation of queued work on Stop / Emergency stop. Running tasks re-check the automation state before every step, so Pause takes effect at once.
+- **Application CRM:** 14 stages with a full timeline (who moved it and why), notes, follow-up date, linked recruiter, the exact resume version used, approval/applied timestamps, search, **CSV export** (protected against spreadsheet formula injection). Track applications you made elsewhere too.
+- **Recruiters:** contacts you record yourself (nothing scraped), linked to applications.
+- **Pages:** Applications (Approvals / Board / Table views, CSV), Application details (next step, documents, tracking, timeline), Recruiters; Automation center now has "Run now", a live task queue, run summaries and a link to pending approvals; Job Details has "Prepare application" / "View application".
 
 ## Completed (Phase 5)
 
@@ -91,10 +101,10 @@ _Last updated: 2026-11-30 · Current phase: **5 - Job intelligence (complete)** 
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 121 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers) | 69 | `npm run test:e2e -w @careerpilot/backend` |
-| Frontend unit (Vitest) | 39 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 21 | `npm run test:browser` |
+| Backend unit (Jest) | 131 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers) | 77 | `npm run test:e2e -w @careerpilot/backend` |
+| Frontend unit (Vitest) | 42 | `npm run test -w @careerpilot/frontend` |
+| Browser E2E (Playwright, isolated stack) | 25 | `npm run test:browser` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 
@@ -102,12 +112,12 @@ Covered (Phase 1): auth flows, CSRF, refresh-token reuse, logout invalidation, p
 
 ## Pending (by phase)
 
-See the phase table above. Not yet started: Ollama, resume versions / optimizer, job sources, BullMQ workers, Gmail/Calendar OAuth, WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
+See the phase table above. Not yet started: Gmail/Calendar OAuth, WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
 
 ## Blockers / constraints
 
 - **Node 22.19** is below Angular 22's minimum (22.22.3), so the project uses Angular 21.2 (LTS). Upgrading Node allows moving to Angular 22 + PrimeNG 22.
-- **No Docker, Redis or Ollama installed.** PostgreSQL runs embedded. Redis is required from Phase 6 (Docker Desktop, Memurai or WSL). Ollama is required from Phase 3.
+- **No Docker, Redis or Ollama installed.** PostgreSQL runs embedded. Redis is not required: the task queue runs on PostgreSQL. Ollama is optional (AI summaries and suggestions).
 - **LinkedIn and Naukri have no public candidate APIs.** Phase 4 will implement assisted search + URL/description import, not scraping behind login.
 - npm 10 crashes resolving Vitest's optional peers in workspaces; `.npmrc` sets `legacy-peer-deps=true` (all required peers are declared explicitly).
 

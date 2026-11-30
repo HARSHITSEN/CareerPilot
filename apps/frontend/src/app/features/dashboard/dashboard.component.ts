@@ -116,7 +116,7 @@ const STAGE_LABELS: Record<string, string> = {
             <cp-chart class="h-full" [options]="weeklyChart()" ariaLabel="Applications per week bar chart" />
             @if (!hasApplications()) {
               <div class="absolute inset-0 grid place-items-center bg-surface/70 backdrop-blur-[1px]">
-                <cp-empty-state compact icon="pi pi-send" title="No applications yet" message="Weekly volume appears once the application engine (Phase 6) or manual tracking records applications." />
+                <cp-empty-state compact icon="pi pi-send" title="No applications yet" message="Weekly volume appears once you apply to jobs - mark prepared applications as applied, or track ones you made elsewhere." />
               </div>
             }
           } @else {

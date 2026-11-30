@@ -814,6 +814,10 @@ model Application {
   idempotencyKey  String           @unique
   notes           String?
   isDemo          Boolean          @default(false)
+  /// USER | AUTOMATION - automation-created applications count towards the daily/weekly limits
+  createdBy       String           @default("USER")
+  /// When the user approved a prepared application (approval-first workflow)
+  approvedAt      DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   deletedAt       DateTime?
@@ -1173,6 +1177,7 @@ model AutomationTask {
 
   @@index([userId, status])
   @@index([executionId])
+  @@index([status, scheduledAt])
 }
 
 model Notification {

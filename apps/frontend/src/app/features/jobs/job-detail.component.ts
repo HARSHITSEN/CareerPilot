@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } fro
 import { Router, RouterLink } from '@angular/router';
 import type { JobDetail, JobVerificationInfo } from '@careerpilot/shared-types';
 import { IntelligenceApi } from '../../core/api/intelligence.api';
+import { ApplicationsApi } from '../../core/api/applications.api';
 import { VerificationPanelComponent } from '../verification/verification-panel.component';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -25,6 +26,11 @@ import { MatchDetailComponent } from '../matching/match-detail.component';
       <cp-page-header [title]="j.title" [subtitle]="j.companyName + (j.location ? ' · ' + j.location : '')" [eyebrow]="j.sourceName">
         <p-button [label]="j.shortlisted ? 'Shortlisted' : 'Shortlist'" [icon]="j.shortlisted ? 'pi pi-star-fill' : 'pi pi-star'" size="small" severity="secondary" [outlined]="!j.shortlisted" (onClick)="toggleShortlist(j)" />
         <p-button label="Optimize resume" icon="pi pi-wrench" size="small" severity="secondary" [outlined]="true" (onClick)="optimize(j)" />
+        @if (j.application) {
+          <p-button label="View application" icon="pi pi-send" size="small" severity="secondary" [outlined]="true" [routerLink]="['/applications', j.application.id]" />
+        } @else {
+          <p-button label="Prepare application" icon="pi pi-file-edit" size="small" severity="secondary" [outlined]="true" [loading]="preparing()" (onClick)="prepare(j)" />
+        }
         @if (j.applyUrl || j.url) {
           <a [href]="j.applyUrl || j.url" target="_blank" rel="noopener noreferrer" class="inline-flex h-[30px] items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white hover:opacity-90">Open official posting <i class="pi pi-external-link text-[10px]" aria-hidden="true"></i></a>
         }
@@ -80,6 +86,8 @@ export class JobDetailComponent implements OnInit {
   protected readonly verifying = signal(false);
   protected readonly verification = signal<JobVerificationInfo | null>(null);
   private readonly intel = inject(IntelligenceApi);
+  private readonly applications = inject(ApplicationsApi);
+  protected readonly preparing = signal(false);
 
   ngOnInit(): void {
     this.load();
@@ -117,6 +125,22 @@ export class JobDetailComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.scoring.set(false);
+        this.toast.add({ severity: 'error', summary: errorMessage(e) });
+      },
+    });
+  }
+
+  /** Tailored resume + cover letter from verified facts; the user applies on the official site. */
+  prepare(j: JobDetail): void {
+    this.preparing.set(true);
+    this.applications.prepare(j.id).subscribe({
+      next: (a) => {
+        this.preparing.set(false);
+        this.toast.add({ severity: 'success', summary: 'Application prepared', detail: 'Review the tailored resume and cover letter, then apply on the official site.' });
+        void this.router.navigate(['/applications', a.id]);
+      },
+      error: (e: unknown) => {
+        this.preparing.set(false);
         this.toast.add({ severity: 'error', summary: errorMessage(e) });
       },
     });

@@ -1,7 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { AutomationExecutionInfo, AutomationSettings, AutomationState, AutomationStatus, ReadinessCheck } from '@careerpilot/shared-types';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { HealthService } from '../health/health.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AutomationCommand, nextState, REQUIRES_READINESS } from './automation-state-machine';
@@ -13,7 +12,7 @@ import { UpdateAutomationSettingsDto } from './dto/automation-settings.dto';
  */
 export const PIPELINE_CAPABILITIES = {
   jobSourceAdapters: true, // Phase 4: public ATS feeds + Remotive; LinkedIn/Naukri are user-assisted
-  applicationPipeline: false, // Phase 6
+  applicationPipeline: true, // Phase 6: prepares applications for approval - never submits
 } as const;
 
 type ConfigRow = Awaited<ReturnType<PrismaService['automationConfig']['findUniqueOrThrow']>>;
@@ -24,7 +23,6 @@ export class AutomationService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
     private readonly notifications: NotificationsService,
-    private readonly health: HealthService,
   ) {}
 
   private async config(userId: string): Promise<ConfigRow> {
@@ -50,10 +48,9 @@ export class AutomationService {
 
   async readiness(userId: string, cfg?: ConfigRow): Promise<ReadinessCheck[]> {
     cfg ??= await this.config(userId);
-    const [profile, masterResume, redis, feeds] = await Promise.all([
+    const [profile, masterResume, feeds] = await Promise.all([
       this.prisma.userProfile.findUnique({ where: { userId }, select: { targetDesignation: true } }),
       this.prisma.resume.count({ where: { userId, isMaster: true, deletedAt: null, parseStatus: 'PARSED' } }),
-      this.health.checkRedis(),
       this.prisma.jobFeed.count({ where: { userId, enabled: true } }),
     ]);
     return [
@@ -66,8 +63,13 @@ export class AutomationService {
         passed: feeds > 0,
         detail: feeds > 0 ? `${feeds} automatic source(s) enabled.` : 'Add a company careers board or a remote-jobs search on the Job Discovery page. (LinkedIn/Naukri are searched manually in your browser.)',
       },
-      { key: 'queue', label: 'Background queue (Redis)', passed: redis.state === 'up', detail: redis.detail },
-      { key: 'pipeline', label: 'Application pipeline', passed: PIPELINE_CAPABILITIES.applicationPipeline, detail: 'Discovery → verification → matching → application pipeline arrives in Phase 6.' },
+      { key: 'queue', label: 'Background task queue', passed: true, detail: 'Durable PostgreSQL task queue with retries (Redis is optional and not required).' },
+      {
+        key: 'pipeline',
+        label: 'Application pipeline',
+        passed: PIPELINE_CAPABILITIES.applicationPipeline,
+        detail: 'Discovery → verification → matching → tailored resume and cover letter → your approval. CareerPilot never submits an application for you.',
+      },
     ];
   }
 
@@ -93,11 +95,18 @@ export class AutomationService {
         state: target,
         currentTask: target === 'RUNNING' ? cfg.currentTask : null,
         ...(command === 'emergency_stop' ? { emergencyStoppedAt: new Date() } : {}),
+        // start / resume: run the pipeline right away (the scheduler picks this up within seconds)
+        ...(command === 'start' || command === 'resume' ? { nextScheduledRunAt: new Date() } : {}),
+        ...(command === 'stop' || command === 'emergency_stop' ? { nextScheduledRunAt: null } : {}),
         ...(command === 'clear_emergency' ? { emergencyStoppedAt: null } : {}),
       },
     });
     if (updated.count === 0) throw new ConflictException('Automation state changed concurrently; refresh and retry');
 
+    if (command === 'stop' || command === 'emergency_stop') {
+      // Queued pipeline work is cancelled; tasks already running stop at their next state check.
+      await this.prisma.automationTask.updateMany({ where: { userId, status: { in: ['PENDING', 'RETRYING'] } }, data: { status: 'CANCELLED', lastError: `Cancelled by ${command.replace('_', ' ')}`, finishedAt: new Date() } });
+    }
     await this.audit.record({ userId, action: `automation.${command}`, source: 'USER', result: 'SUCCESS', metadata: { from: cfg.state, to: target } });
     if (command === 'emergency_stop') {
       await this.notifications.create({ userId, type: 'automation', severity: 'WARNING', title: 'Emergency stop activated', body: 'All automation is halted. No applications, emails or calendar events will be sent until you clear it.', link: '/automation' });
