@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { JobDetail } from '@careerpilot/shared-types';
+import type { JobDetail, JobVerificationInfo } from '@careerpilot/shared-types';
+import { IntelligenceApi } from '../../core/api/intelligence.api';
+import { VerificationPanelComponent } from '../verification/verification-panel.component';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
@@ -14,7 +16,7 @@ import { MatchDetailComponent } from '../matching/match-detail.component';
 @Component({
   selector: 'cp-job-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, ButtonModule, MessageModule, PageHeaderComponent, MatchDetailComponent],
+  imports: [DatePipe, RouterLink, ButtonModule, MessageModule, PageHeaderComponent, MatchDetailComponent, VerificationPanelComponent],
   template: `
     @if (error()) {
       <p-message severity="error" styleClass="w-full" [text]="error()!" />
@@ -35,12 +37,22 @@ import { MatchDetailComponent } from '../matching/match-detail.component';
             <div><dt class="text-faint">Posted</dt><dd>{{ j.postedAt ? (j.postedAt | date: 'd MMM y') : 'Not stated' }}</dd></div>
             <div><dt class="text-faint">Found</dt><dd>{{ j.discoveredAt | date: 'd MMM y' }}</dd></div>
             <div><dt class="text-faint">Salary</dt><dd>{{ j.salaryMaxLpa !== null ? (j.salaryMinLpa !== j.salaryMaxLpa ? j.salaryMinLpa + '–' : '') + j.salaryMaxLpa + ' LPA' : (j.salaryRaw ?? 'Not stated') }}</dd></div>
-            <div><dt class="text-faint">Type</dt><dd class="capitalize">{{ j.employmentType ? j.employmentType.replace('_', ' ').toLowerCase() : 'Not stated' }}</dd></div>
+            <div><dt class="text-faint">Type</dt><dd [class.capitalize]="!!j.employmentType">{{ j.employmentType ? j.employmentType.replace('_', ' ').toLowerCase() : 'Not stated' }}</dd></div>
           </dl>
           <div class="max-h-[70vh] overflow-y-auto whitespace-pre-line rounded-lg bg-surface-2 p-4 text-[13px] leading-relaxed text-ink-2 cp-scroll-thin">{{ j.description }}</div>
           <p class="mt-2 text-[11px] text-faint">Shown as plain text. Job descriptions are treated as untrusted content and never executed or followed as instructions.</p>
         </section>
-        <section class="cp-card cp-card-pad self-start" aria-label="Match">
+        <div class="flex flex-col gap-6 self-start">
+        <section class="cp-card cp-card-pad" aria-labelledby="ver-title">
+          <h2 id="ver-title" class="cp-section-title mb-3">Is this job real and open?</h2>
+          @if (verification(); as v) {
+            <cp-verification-panel [verification]="v" (changed)="verification.set($event)" />
+          } @else {
+            <p class="text-[13px] text-muted">Not checked yet.</p>
+            <p-button label="Check now" icon="pi pi-shield" size="small" styleClass="mt-3" [loading]="verifying()" (onClick)="verify(j)" />
+          }
+        </section>
+        <section class="cp-card cp-card-pad" aria-label="Match">
           @if (j.match) {
             <cp-match-detail [match]="j.match" />
           } @else {
@@ -48,6 +60,7 @@ import { MatchDetailComponent } from '../matching/match-detail.component';
             <p-button label="Score now" size="small" styleClass="mt-3" [loading]="scoring()" (onClick)="score(j)" />
           }
         </section>
+        </div>
       </div>
     } @else {
       <div class="cp-shimmer h-12 w-1/2"></div>
@@ -64,9 +77,27 @@ export class JobDetailComponent implements OnInit {
   protected readonly job = signal<JobDetail | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly scoring = signal(false);
+  protected readonly verifying = signal(false);
+  protected readonly verification = signal<JobVerificationInfo | null>(null);
+  private readonly intel = inject(IntelligenceApi);
 
   ngOnInit(): void {
     this.load();
+    this.intel.verification(this.id()).subscribe({ next: (v) => this.verification.set(v && 'jobId' in v ? v : null), error: () => undefined });
+  }
+
+  verify(j: JobDetail): void {
+    this.verifying.set(true);
+    this.intel.verify(j.id).subscribe({
+      next: (v) => {
+        this.verifying.set(false);
+        this.verification.set(v);
+      },
+      error: (e: unknown) => {
+        this.verifying.set(false);
+        this.toast.add({ severity: 'error', summary: errorMessage(e) });
+      },
+    });
   }
 
   load(): void {

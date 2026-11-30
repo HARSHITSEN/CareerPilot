@@ -1,6 +1,6 @@
 # Work-in-progress handoff
 
-_Updated: 2026-11-30 · Phases 1-4 complete · Now: **Phase 5 - Job intelligence** · User asked: do all phases one by one without stopping; update UI after each._
+_Updated: 2026-11-30 · Phases 1-5 complete · Now: **Phase 6 - Application automation** · User asked: do all phases one by one without stopping; update UI after each._
 
 ## Environment notes (important)
 - PC has 7.8 GB RAM and is usually under memory pressure while the user's stack runs.
@@ -17,9 +17,8 @@ _Updated: 2026-11-30 · Phases 1-4 complete · Now: **Phase 5 - Job intelligence
 ## Phase plan (remaining)
 - **4 Job discovery:** DONE (branch phase-4). Identical JD text at *different* companies is kept on purpose -
   Phase 5 ghost detection should flag it (JobDescription.contentHash).
-- **5 Job intelligence:** ghost-job + scam detection engines with evidence, company intelligence (website metadata, Wikipedia
-  summary, user-cited reviews), salary intelligence (market from collected postings, India take-home calculator with stated
-  assumptions, offer comparison, negotiation tips). Pages: Verification, Companies, Salary.
+- **5 Job intelligence:** DONE (branch phase-5). Phase 6 must call VerificationService + safeToAutoApply before acting on any job.
+- Full backend e2e now takes > 5 min on this PC - run it in the background (`run_in_background`) and wait for the notification.
 - **6 Application automation:** Postgres-backed durable task queue (Redis/BullMQ optional), pipeline (discover → verify → match →
   prepare → approval/manual), cover letters, DOCX export, approval center, application CRM (kanban/table/timeline/CSV), recruiters.
 - **7 Communication:** Google OAuth (user-supplied client), Gmail sync/classify/draft/approved send, templates, follow-ups.

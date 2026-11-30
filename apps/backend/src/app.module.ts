@@ -21,6 +21,7 @@ import { JobSourcesModule } from './job-sources/job-sources.module';
 import { JobMatchingModule } from './job-matching/job-matching.module';
 import { ResumeOptimizerModule } from './resume-optimizer/resume-optimizer.module';
 import { DiscoveryModule } from './job-sources/discovery.module';
+import { IntelligenceModule } from './job-intelligence/intelligence.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { DiscoveryModule } from './job-sources/discovery.module';
     JobMatchingModule,
     ResumeOptimizerModule,
     DiscoveryModule,
+    IntelligenceModule,
   ],
   providers: [
     // Order matters: rate limit -> CSRF -> authentication.

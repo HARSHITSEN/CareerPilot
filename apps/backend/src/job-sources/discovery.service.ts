@@ -13,6 +13,9 @@ import { fetchFeed, parseBoardInput } from './feeds';
 import { extractJobPosting, SourceJob } from './jsonld';
 import type { JobSourceKey } from './job-sources.service';
 import { safeFetch, SafeFetchError } from './safe-fetch';
+import { EXPIRED_PHRASES } from '../job-intelligence/ghost-detector';
+import { VerificationService } from '../job-intelligence/verification.service';
+import { htmlToText } from './html';
 
 const MAX_FEEDS = 30;
 const MAX_JOBS_PER_FEED = 60;
@@ -32,6 +35,7 @@ export class DiscoveryService {
     private readonly matching: MatchingService,
     private readonly audit: AuditLogService,
     private readonly notifications: NotificationsService,
+    private readonly verification: VerificationService,
   ) {}
 
   // ---------------- feeds ----------------
@@ -101,10 +105,14 @@ export class DiscoveryService {
         const relevant = jobs.filter((j) => relevance(j)).slice(0, MAX_JOBS_PER_FEED);
         r.relevant = relevant.length;
         for (const j of relevant) {
-          const outcome = await this.ingest(userId, PROVIDER_SOURCE[feed.provider], { ...j, company: j.company ?? company ?? feed.label.replace(/\s*\(.*\)$/, '') });
+          const outcome = await this.ingest(userId, PROVIDER_SOURCE[feed.provider], { ...j, company: j.company ?? company ?? feed.label.replace(/\s*\(.*\)$/, '') }, feed.id, feed.provider !== 'REMOTIVE');
           r[outcome]++;
         }
+        const runStartedAt = startedAt;
         await this.prisma.jobFeed.update({ where: { id: feed.id }, data: { lastRunAt: new Date(), lastSuccessAt: new Date(), lastError: null, lastFound: r.relevant } });
+        // Jobs this board listed before but not in this run were removed by the company -> re-verify (closed).
+        const gone = await this.prisma.job.findMany({ where: { userId, feedId: feed.id, deletedAt: null, status: 'ACTIVE', lastSeenAt: { lt: runStartedAt } }, select: { id: true } });
+        for (const g of gone) await this.verification.verifyJob(userId, g.id, { removedFromOfficialBoard: feed.provider !== 'REMOTIVE' });
       } catch (e) {
         r.error = e instanceof SafeFetchError ? e.message : 'Unexpected error while reading this source.';
         if (!(e instanceof SafeFetchError)) this.logger.error(`Feed ${feed.id} failed`, e instanceof Error ? e.stack : String(e));
@@ -135,7 +143,7 @@ export class DiscoveryService {
   }
 
   /** created | updated | duplicates (same description already stored under another identity) */
-  private async ingest(userId: string, source: JobSourceKey, j: SourceJob): Promise<'created' | 'updated' | 'duplicates'> {
+  private async ingest(userId: string, source: JobSourceKey, j: SourceJob, feedId: string | null, officialBoard: boolean): Promise<'created' | 'updated' | 'duplicates'> {
     const text = sanitizeJobText(j.description);
     if (text.length < 40) return 'duplicates';
     const contentHash = createHash('sha256').update(text).digest('hex');
@@ -151,6 +159,8 @@ export class DiscoveryService {
       applyUrl: j.applyUrl ?? undefined,
       externalId: j.externalId ?? undefined,
       postedAt: j.postedAt,
+      validThrough: j.validThrough,
+      feedId,
       source,
       overrides: { workMode: j.workMode, employmentType: j.employmentType, salaryMinLpa: j.salaryMinLpa, salaryMaxLpa: j.salaryMaxLpa } as never,
       skipIfDeleted: true,
@@ -165,6 +175,8 @@ export class DiscoveryService {
       return 'duplicates';
     }
     await this.matching.computeMatch(userId, job.id, { useAi: false });
+    // Fetched moments ago from the company's own board = positive evidence; no extra request needed.
+    await this.verification.verifyJob(userId, job.id, { listedOnOfficialBoardAt: officialBoard ? new Date() : null });
     return created ? 'created' : 'updated';
   }
 
@@ -223,10 +235,14 @@ export class DiscoveryService {
       applyUrl: posting.applyUrl ?? undefined,
       externalId: posting.externalId ?? undefined,
       postedAt: posting.postedAt,
+      validThrough: posting.validThrough,
       source,
       overrides: { workMode: posting.workMode, employmentType: posting.employmentType, salaryMinLpa: posting.salaryMinLpa, salaryMaxLpa: posting.salaryMaxLpa } as never,
     });
     await this.audit.record({ userId, action: 'job.imported_url', source: 'USER', result: 'SUCCESS', metadata: { jobId: job.id, host } });
+    // The page was just fetched - reuse that as link-check evidence.
+    const expired = htmlToText(page.body.slice(0, 200_000)).slice(0, 20_000).match(EXPIRED_PHRASES);
+    await this.verification.verifyJob(userId, job.id, { knownUrlCheck: { status: page.status, ok: true, expiredText: expired ? expired[0] : null, skippedReason: null, url: page.url } });
     return this.matching.computeMatch(userId, job.id);
   }
 

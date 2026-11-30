@@ -272,6 +272,8 @@ model User {
   consents             UserConsent[]
   aiSettings           AiSettings?
   jobFeeds             JobFeed[]
+  companyReviews       CompanyReview[]
+  companySalaries      CompanySalary[]
   referrals            Referral[]
 }
 
@@ -590,6 +592,12 @@ model Company {
   headquarters     String?
   overview         String?
   businessModel    String?
+  employeeCount    Int?
+  foundedYear      Int?
+  wikipediaUrl     String?
+  wikidataId       String?
+  /// Per-field provenance: { field: { source, url, retrievedAt, confidence } } - nothing without a source
+  provenance       Json?
   lastResearchedAt DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -612,10 +620,14 @@ model CompanyReview {
   confidence  Int
   sourceDate  DateTime?
   collectedAt DateTime @default(now())
+  /// The user who cited this source (user-contributed data is private to that user)
+  userId      String?
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
+  @@index([userId])
 }
 
 model CompanySalary {
@@ -631,10 +643,13 @@ model CompanySalary {
   sourceUrl          String
   confidence         Int
   collectedAt        DateTime @default(now())
+  userId             String?
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([companyId, role])
+  @@index([userId])
 }
 
 model Job {
@@ -665,6 +680,10 @@ model Job {
   status              JobStatus       @default(ACTIVE)
   shortlisted         Boolean         @default(false)
   isDemo              Boolean         @default(false)
+  /// The automatic source (JobFeed) that last listed this job - used to detect closed postings
+  feedId              String?
+  /// Expiry date published by the source (schema.org validThrough)
+  validThrough        DateTime?
   deletedAt           DateTime?
 
   user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
