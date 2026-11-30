@@ -3,10 +3,12 @@
 A local-first, zero-subscription AI career agent: upload your resume once, set your preferences,
 and let the agent discover, verify, match and prepare job applications - with you in control.
 
-> **Status: Phases 1–2 of 10 complete.** Authentication, the dashboard, the automation control center,
-> integrations, notifications, settings and privacy/security work. So do resume upload and parsing,
-> the candidate profile, the onboarding wizard, job preferences and saved search strategies. Job discovery,
-> AI matching and application automation arrive in later phases; see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+> **Status: Phases 1–6 of 10 complete.** Authentication, the dashboard and automation center, resume upload
+> and parsing with profile auto-fill, onboarding, local-AI job matching (Ollama optional), resume optimizer,
+> job discovery from official company boards and assisted LinkedIn/Naukri search, ghost-job and scam detection,
+> company and salary intelligence, and approval-first application preparation (tailored resume + cover letter,
+> application CRM, recruiters) all work. CareerPilot never submits an application for you. Gmail, interviews
+> and analytics arrive in later phases; see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 > Pages for future features are clearly labelled as planned and never show fabricated data.
 
 ## Quick start (Windows)
@@ -61,7 +63,9 @@ npm run test:browser                        # Playwright on an isolated throwawa
 | Frontend | Angular 21.2 (standalone, zoneless, signals), PrimeNG 21, Tailwind CSS 4, SCSS, ECharts 6 | Angular 22 needs Node ≥ 22.22.3 - upgrade Node to move up |
 | Backend | NestJS 11, Prisma 7, PostgreSQL 17 | NestJS 12 is ESM-only; 11 keeps Jest/Supertest reliable |
 | Auth | Argon2id, httpOnly cookies, rotating refresh tokens with reuse detection, double-submit CSRF | |
-| Later phases | Ollama (local LLM + embeddings), Redis + BullMQ, Playwright, Gmail/Calendar APIs | All free / self-hosted |
+| Background work | Durable task queue on PostgreSQL (retries, idempotency, recovery) | Redis not required |
+| AI | Ollama (local LLM + embeddings), optional | Free / self-hosted |
+| Later phases | Gmail/Calendar APIs | Free, your own OAuth client |
 
 ## Repository layout
 

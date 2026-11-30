@@ -38,7 +38,7 @@ test('dashboard shows real (empty) data, readiness and local services', async ({
   await login(page);
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
   await expect(page.getByText('Get your career agent ready')).toBeVisible();
-  await expect(page.getByText('No applications yet')).toBeVisible();
+  await expect(page.getByLabel('Applications per week bar chart')).toBeVisible(); // empty or not, depending on spec order
   await expect(page.getByText('PostgreSQL', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start automation' })).toBeDisabled();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/02-dashboard-light.png`, fullPage: true });
@@ -61,8 +61,8 @@ test('every sidebar link opens a real or clearly-labelled planned page', async (
     await expect(page.locator('h1'), 'h1 on ' + href).toHaveCount(1);
   }
   // A feature that is still planned shows an honest "planned" page
-  await page.goto('/applications');
-  await expect(page.getByText('Planned · Phase 6')).toBeVisible();
+  await page.goto('/email');
+  await expect(page.getByText('Planned · Phase 7')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/04-planned.png`, fullPage: true });
 });
 

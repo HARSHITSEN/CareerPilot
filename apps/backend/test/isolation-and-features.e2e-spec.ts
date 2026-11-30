@@ -60,7 +60,7 @@ describe('Data isolation, automation, analytics and privacy (e2e)', () => {
   it('automation start is blocked with explicit reasons when prerequisites are missing', async () => {
     const res = await alice.send('post', '/api/automation/start');
     expect(res.status).toBe(409);
-    expect(res.body.message.some((m: string) => m.startsWith('Application pipeline'))).toBe(true);
+    expect(res.body.message.some((m: string) => m.startsWith('Master resume parsed'))).toBe(true);
     const status = await alice.get('/api/automation/status').expect(200);
     expect(status.body.state).toBe('IDLE');
     expect(status.body.canStart).toBe(false);

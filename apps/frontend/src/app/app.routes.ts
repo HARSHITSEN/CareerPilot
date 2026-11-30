@@ -24,6 +24,9 @@ const LIVE_PAGES: Record<string, () => Promise<unknown>> = {
   verification: () => import('./features/verification/verification.component').then((m) => m.VerificationComponent),
   companies: () => import('./features/companies/companies.component').then((m) => m.CompaniesComponent),
   salary: () => import('./features/salary/salary.component').then((m) => m.SalaryComponent),
+  applications: () => import('./features/applications/applications.component').then((m) => m.ApplicationsComponent),
+  'applications/:id': () => import('./features/applications/application-detail.component').then((m) => m.ApplicationDetailComponent),
+  recruiters: () => import('./features/applications/recruiters.component').then((m) => m.RecruitersComponent),
 };
 
 /** Extra route data per page (bound to component inputs). */

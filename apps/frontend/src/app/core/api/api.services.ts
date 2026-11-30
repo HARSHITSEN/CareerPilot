@@ -6,6 +6,7 @@ import type {
   AutomationExecutionInfo,
   AutomationSettings,
   AutomationStatus,
+  PipelineTaskInfo,
   DashboardSummary,
   HealthReport,
   IntegrationInfo,
@@ -42,6 +43,12 @@ export class AutomationApi {
   }
   updateSettings(patch: Partial<AutomationSettings>): Observable<AutomationStatus> {
     return this.http.put<AutomationStatus>('/api/automation/settings', patch);
+  }
+  tasks(): Observable<PipelineTaskInfo[]> {
+    return this.http.get<PipelineTaskInfo[]>('/api/automation/tasks');
+  }
+  runNow(): Observable<PipelineTaskInfo> {
+    return this.http.post<PipelineTaskInfo>('/api/automation/run-now', {});
   }
 }
 

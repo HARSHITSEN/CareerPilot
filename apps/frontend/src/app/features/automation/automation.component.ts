@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { ApplicationMode, AutomationExecutionInfo, AutomationSettings, AutomationStatus } from '@careerpilot/shared-types';
+import type { ApplicationMode, AutomationExecutionInfo, AutomationSettings, AutomationStatus, PipelineTaskInfo } from '@careerpilot/shared-types';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -20,7 +21,7 @@ import { AUTOMATION_STATE } from './automation-labels';
 const MODES: { label: string; value: ApplicationMode; hint: string }[] = [
   { label: 'Approval required', value: 'APPROVAL_REQUIRED', hint: 'The agent prepares everything; you approve each application.' },
   { label: 'Manual', value: 'MANUAL', hint: 'The agent prepares material and opens the official application page.' },
-  { label: 'Automatic', value: 'AUTOMATIC', hint: 'Submits only via integrations that explicitly permit automated submission.' },
+  { label: 'Automatic', value: 'AUTOMATIC', hint: 'Would submit only where a platform explicitly permits automated submission. None of the current sources do, so applications still wait for your approval.' },
 ];
 
 const PLATFORMS = [
@@ -36,7 +37,7 @@ const PLATFORMS = [
 @Component({
   selector: 'cp-automation',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, ReactiveFormsModule, ButtonModule, InputNumberModule, MessageModule, MultiSelectModule, SelectButtonModule, ToggleSwitchModule, PageHeaderComponent, StatusPillComponent, AutomationControlsComponent, EmptyStateComponent],
+  imports: [DatePipe, RouterLink, ReactiveFormsModule, ButtonModule, InputNumberModule, MessageModule, MultiSelectModule, SelectButtonModule, ToggleSwitchModule, PageHeaderComponent, StatusPillComponent, AutomationControlsComponent, EmptyStateComponent],
   template: `
     <cp-page-header title="Automation center" subtitle="Run, pause and configure your career agent. Every action is recorded in the audit trail." />
 
@@ -68,8 +69,19 @@ const PLATFORMS = [
               </div>
             </div>
           </div>
-          <cp-automation-controls [status]="s" (changed)="applyStatus($event)" />
+          <div class="flex flex-wrap items-center gap-2">
+            @if (s.state === 'RUNNING') {
+              <p-button label="Run now" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" [loading]="runningNow()" (onClick)="runNow()" />
+            }
+            <cp-automation-controls [status]="s" (changed)="applyStatus($event)" />
+          </div>
         </div>
+        @if (s.counters.pendingApprovals > 0) {
+          <a routerLink="/applications" class="mt-4 flex items-center justify-between rounded-lg border border-line bg-accent-soft px-4 py-2.5 text-[13px] text-accent hover:opacity-90">
+            <span><i class="pi pi-inbox mr-2" aria-hidden="true"></i>{{ s.counters.pendingApprovals }} prepared application{{ s.counters.pendingApprovals === 1 ? '' : 's' }} waiting for your approval</span>
+            <i class="pi pi-arrow-right text-[11px]" aria-hidden="true"></i>
+          </a>
+        }
 
         <dl class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 xl:grid-cols-7">
           @for (c of counterDefs; track c.key) {
@@ -184,13 +196,38 @@ const PLATFORMS = [
               <ul class="divide-y divide-line">
                 @for (e of executions(); track e.id) {
                   <li class="px-5 py-3 text-[12.5px]">
-                    <div class="flex justify-between"><span class="font-medium">{{ e.trigger }}</span><span class="text-muted">{{ e.status }}</span></div>
+                    <div class="flex justify-between"><span class="font-medium">{{ triggerLabel(e.trigger) }}</span><span [class]="e.status === 'FAILED' ? 'text-danger' : 'text-muted'">{{ e.status.toLowerCase() }}</span></div>
+                    @if (e.summary) { <div class="text-ink-2">{{ e.summary }}</div> }
                     <div class="text-faint">{{ e.startedAt | date: 'd MMM, HH:mm' }}</div>
                   </li>
                 }
               </ul>
             } @else {
               <cp-empty-state compact icon="pi pi-history" title="No runs yet" message="Each automation run and its result will be listed here." />
+            }
+          </section>
+
+          <!-- Live task queue -->
+          <section class="cp-card" aria-labelledby="tasks-title">
+            <header class="border-b border-line px-5 py-4">
+              <h2 id="tasks-title" class="cp-section-title">Task queue</h2>
+              <p class="text-[12px] text-muted">Durable background tasks with automatic retries.</p>
+            </header>
+            @if (tasks().length) {
+              <ul class="divide-y divide-line">
+                @for (t of recentTasks(); track t.id) {
+                  <li class="px-5 py-2.5 text-[12.5px]">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-medium">{{ t.type === 'PIPELINE_RUN' ? 'Pipeline run' : 'Prepare application' }}</span>
+                      <cp-status-pill [tone]="taskTone(t.status)" [pulse]="t.status === 'RUNNING'">{{ t.status.toLowerCase() }}</cp-status-pill>
+                    </div>
+                    @if (t.lastError && t.status !== 'SUCCEEDED') { <div class="text-faint">{{ t.lastError }}</div> }
+                    <div class="text-faint">{{ t.scheduledAt | date: 'd MMM, HH:mm' }}@if (t.attempts > 1) { · attempt {{ t.attempts }} }</div>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <cp-empty-state compact icon="pi pi-list" title="Queue empty" message="Start automation to discover, verify and prepare applications." />
             }
           </section>
         </div>
@@ -210,6 +247,10 @@ export class AutomationComponent implements OnInit {
   protected readonly platforms = PLATFORMS;
   protected readonly status = signal<AutomationStatus | null>(null);
   protected readonly executions = signal<AutomationExecutionInfo[]>([]);
+  protected readonly tasks = signal<PipelineTaskInfo[]>([]);
+  protected readonly recentTasks = computed(() => this.tasks().slice(0, 12));
+  protected readonly runningNow = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly error = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly formValue = signal<Partial<AutomationSettings>>({});
@@ -231,7 +272,7 @@ export class AutomationComponent implements OnInit {
     { key: 'jobsDiscovered', label: 'Discovered' },
     { key: 'jobsVerified', label: 'Verified' },
     { key: 'jobsShortlisted', label: 'Shortlisted' },
-    { key: 'applicationsSubmitted', label: 'Submitted' },
+    { key: 'applicationsSubmitted', label: 'Applied' },
     { key: 'pendingApprovals', label: 'Pending approval' },
     { key: 'failedTasks', label: 'Failed tasks', danger: true },
     { key: 'integrationErrors', label: 'Integration errors', danger: true },
@@ -253,7 +294,44 @@ export class AutomationComponent implements OnInit {
       next: (s) => this.applyStatus(s),
       error: (e: unknown) => this.error.set(errorMessage(e, 'Could not load automation status.')),
     });
+    this.refreshActivity();
+    // Live status while the agent is running (cheap GETs every 10 s, paused in background tabs).
+    const timer = setInterval(() => {
+      if (this.status()?.state !== 'RUNNING' || document.hidden) return;
+      this.api.status().subscribe({ next: (s) => this.applyStatus(s), error: () => undefined });
+      this.refreshActivity();
+    }, 10_000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  refreshActivity(): void {
     this.api.executions().subscribe({ next: (x) => this.executions.set(x), error: () => undefined });
+    this.api.tasks().subscribe({ next: (x) => this.tasks.set(x), error: () => undefined });
+  }
+
+  runNow(): void {
+    this.runningNow.set(true);
+    this.api.runNow().subscribe({
+      next: () => {
+        this.runningNow.set(false);
+        this.toast.add({ severity: 'info', summary: 'Pipeline started', detail: 'Discovering, verifying and preparing applications in the background.' });
+        this.refreshActivity();
+      },
+      error: (e: unknown) => {
+        this.runningNow.set(false);
+        this.toast.add({ severity: 'error', summary: errorMessage(e) });
+      },
+    });
+  }
+
+  triggerLabel(t: string): string {
+    const labels: Record<string, string> = { PIPELINE_SCHEDULED: 'Scheduled pipeline', PIPELINE_MANUAL: 'Pipeline (run now)', DISCOVERY: 'Job discovery', SCHEDULED: 'Discovery (pipeline)' };
+    return labels[t] ?? t;
+  }
+
+  taskTone(status: string): 'success' | 'accent' | 'warning' | 'danger' | 'neutral' {
+    const tones: Record<string, 'success' | 'accent' | 'warning' | 'danger'> = { SUCCEEDED: 'success', RUNNING: 'accent', RETRYING: 'warning', FAILED: 'danger' };
+    return tones[status] ?? 'neutral';
   }
 
   applyStatus(s: AutomationStatus): void {

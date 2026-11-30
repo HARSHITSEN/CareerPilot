@@ -19,8 +19,12 @@ _Updated: 2026-11-30 · Phases 1-5 complete · Now: **Phase 6 - Application auto
   Phase 5 ghost detection should flag it (JobDescription.contentHash).
 - **5 Job intelligence:** DONE (branch phase-5). Phase 6 must call VerificationService + safeToAutoApply before acting on any job.
 - Full backend e2e now takes > 5 min on this PC - run it in the background (`run_in_background`) and wait for the notification.
-- **6 Application automation:** Postgres-backed durable task queue (Redis/BullMQ optional), pipeline (discover → verify → match →
-  prepare → approval/manual), cover letters, DOCX export, approval center, application CRM (kanban/table/timeline/CSV), recruiters.
+- **6 Application automation:** DONE (branch phase-6). Code in `apps/backend/src/applications/`:
+  queue.service.ts (PostgreSQL queue, poll loop off in NODE_ENV=test - tests call `scheduleDue()` + `drain()`),
+  pipeline.service.ts (PIPELINE_RUN / PREPARE_APPLICATION handlers, every step re-checks state),
+  candidate-selection.ts (pure rules + limits), cover-letter.ts (facts only, no AI), applications/recruiters services.
+  Start/resume sets nextScheduledRunAt=now; stop/emergency cancels queued tasks. Nothing is ever submitted.
+  Phase 7 should add EMAIL_EVENT ApplicationEvents (source 'EMAIL_EVENT') and use Application.followUpAt.
 - **7 Communication:** Google OAuth (user-supplied client), Gmail sync/classify/draft/approved send, templates, follow-ups.
 - **8 Interviews:** question bank, mock interviews with rubric, interview records, Google Calendar + .ics fallback.
 - **9 Career intelligence:** skill gaps from postings, learning roadmap, referral finder (assisted), analytics page.

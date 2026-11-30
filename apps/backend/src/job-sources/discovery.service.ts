@@ -85,9 +85,10 @@ export class DiscoveryService {
 
   // ---------------- discovery run ----------------
 
-  async run(userId: string, opts: { feedIds?: string[]; trigger?: string } = {}): Promise<DiscoveryRunResult> {
+  async run(userId: string, opts: { feedIds?: string[]; trigger?: string; internal?: boolean } = {}): Promise<DiscoveryRunResult> {
     const last = this.lastRun.get(userId) ?? 0;
-    if (Date.now() - last < MIN_RUN_INTERVAL_MS && process.env['NODE_ENV'] !== 'test') {
+    // Scheduled pipeline runs are already spaced by the search frequency (>= 1 hour).
+    if (!opts.internal && Date.now() - last < MIN_RUN_INTERVAL_MS && process.env['NODE_ENV'] !== 'test') {
       throw new HttpException('Discovery ran less than 2 minutes ago. Please wait a moment - sources rate-limit frequent requests.', HttpStatus.TOO_MANY_REQUESTS);
     }
     this.lastRun.set(userId, Date.now());
@@ -271,7 +272,7 @@ export class DiscoveryService {
   }
 
   async detail(userId: string, id: string): Promise<JobDetail> {
-    const job = await this.prisma.job.findFirst({ where: { id, userId, deletedAt: null }, include: { source: true, match: true, description: true } });
+    const job = await this.prisma.job.findFirst({ where: { id, userId, deletedAt: null }, include: { source: true, match: true, description: true, applications: { where: { userId, deletedAt: null }, select: { id: true, stage: true }, take: 1 } } });
     if (!job) throw new NotFoundException('Job not found');
     return {
       ...toListItem(job),
@@ -281,6 +282,7 @@ export class DiscoveryService {
       experienceMaxMonths: job.experienceMaxMonths,
       salaryRaw: job.salaryRaw,
       match: job.match ? toResult(job) : null,
+      application: job.applications[0] ?? null,
     };
   }
 

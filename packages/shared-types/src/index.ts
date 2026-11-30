@@ -582,6 +582,8 @@ export interface JobDetail extends JobListItem {
   experienceMaxMonths: number | null;
   salaryRaw: string | null;
   match: JobMatchResult | null;
+  /** The application tracked for this job, if any (Phase 6) */
+  application: { id: string; stage: ApplicationStage } | null;
 }
 
 export interface JobListQuery {
@@ -773,4 +775,111 @@ export interface NegotiationAdvice {
   talkingPoints: string[];
   script: string;
   disclaimer: string;
+}
+
+// ---------- Applications (Phase 6) ----------
+export type ApplicationStage =
+  | 'DISCOVERED'
+  | 'SHORTLISTED'
+  | 'VERIFICATION_PENDING'
+  | 'READY_TO_APPLY'
+  | 'AWAITING_APPROVAL'
+  | 'APPLIED'
+  | 'RECRUITER_CONTACTED'
+  | 'RESPONSE_RECEIVED'
+  | 'ASSESSMENT'
+  | 'INTERVIEW_SCHEDULED'
+  | 'INTERVIEW_COMPLETED'
+  | 'OFFER_RECEIVED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
+export const APPLICATION_STAGES: ApplicationStage[] = [
+  'DISCOVERED',
+  'SHORTLISTED',
+  'VERIFICATION_PENDING',
+  'READY_TO_APPLY',
+  'AWAITING_APPROVAL',
+  'APPLIED',
+  'RECRUITER_CONTACTED',
+  'RESPONSE_RECEIVED',
+  'ASSESSMENT',
+  'INTERVIEW_SCHEDULED',
+  'INTERVIEW_COMPLETED',
+  'OFFER_RECEIVED',
+  'REJECTED',
+  'WITHDRAWN',
+];
+
+export interface ApplicationListItem {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  companyName: string;
+  location: string | null;
+  platform: string;
+  stage: ApplicationStage;
+  mode: ApplicationMode;
+  score: number | null;
+  verificationStatus: VerificationStatus | null;
+  applicationUrl: string | null;
+  appliedAt: string | null;
+  followUpAt: string | null;
+  createdBy: 'USER' | 'AUTOMATION';
+  recruiterName: string | null;
+  resumeVersionLabel: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApplicationEventInfo {
+  id: string;
+  fromStage: ApplicationStage | null;
+  toStage: ApplicationStage;
+  source: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface ApplicationDocumentInfo {
+  id: string;
+  type: 'RESUME' | 'COVER_LETTER' | 'OTHER';
+  resumeVersionId: string | null;
+  content: string | null;
+  createdAt: string;
+}
+
+export interface RecruiterInfo {
+  id: string;
+  name: string;
+  title: string | null;
+  email: string | null;
+  phone: string | null;
+  profileUrl: string | null;
+  companyName: string | null;
+  source: string | null;
+  notes: string | null;
+  applicationCount: number;
+  createdAt: string;
+}
+
+export interface ApplicationDetail extends ApplicationListItem {
+  notes: string | null;
+  approvedAt: string | null;
+  recruiter: RecruiterInfo | null;
+  resumeVersionId: string | null;
+  documents: ApplicationDocumentInfo[];
+  events: ApplicationEventInfo[];
+  /** Why the app will not submit on your behalf for this platform */
+  submissionNote: string;
+}
+
+export interface PipelineTaskInfo {
+  id: string;
+  type: string;
+  status: string;
+  attempts: number;
+  lastError: string | null;
+  scheduledAt: string;
+  finishedAt: string | null;
 }
