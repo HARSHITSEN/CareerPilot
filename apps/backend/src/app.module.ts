@@ -23,6 +23,7 @@ import { ResumeOptimizerModule } from './resume-optimizer/resume-optimizer.modul
 import { DiscoveryModule } from './job-sources/discovery.module';
 import { IntelligenceModule } from './job-intelligence/intelligence.module';
 import { ApplicationsModule } from './applications/applications.module';
+import { EmailModule } from './email/email.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { ApplicationsModule } from './applications/applications.module';
     DiscoveryModule,
     IntelligenceModule,
     ApplicationsModule,
+    EmailModule,
   ],
   providers: [
     // Order matters: rate limit -> CSRF -> authentication.

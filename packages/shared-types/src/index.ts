@@ -883,3 +883,83 @@ export interface PipelineTaskInfo {
   scheduledAt: string;
   finishedAt: string | null;
 }
+
+// ---------- Email & follow-ups (Phase 7) ----------
+export type EmailCategory = 'APPLICATION' | 'RECRUITER_REPLY' | 'INTERVIEW_INVITE' | 'REJECTION' | 'OFFER' | 'FOLLOW_UP' | 'OTHER';
+export type EmailStatus = 'DRAFT' | 'AWAITING_APPROVAL' | 'SENT' | 'RECEIVED' | 'FAILED';
+export type FollowUpStatus = 'SCHEDULED' | 'AWAITING_APPROVAL' | 'SENT' | 'CANCELLED' | 'SKIPPED';
+
+export interface GmailConnectionInfo {
+  /** Your own Google Cloud OAuth client is saved (secret never returned) */
+  clientConfigured: boolean;
+  clientIdHint: string | null;
+  connected: boolean;
+  status: IntegrationStatus;
+  email: string | null;
+  scopes: string[];
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  /** Add exactly this URI to "Authorized redirect URIs" in Google Cloud */
+  redirectUri: string;
+  sentToday: number;
+  dailySendLimit: number;
+}
+
+export interface EmailMessageInfo {
+  id: string;
+  direction: 'INBOUND' | 'OUTBOUND';
+  category: EmailCategory;
+  status: EmailStatus;
+  subject: string;
+  fromAddress: string;
+  toAddresses: string[];
+  snippet: string | null;
+  bodyText: string | null;
+  classificationNote: string | null;
+  applicationId: string | null;
+  applicationLabel: string | null;
+  recruiterId: string | null;
+  threadId: string | null;
+  sentAt: string | null;
+  receivedAt: string | null;
+  createdAt: string;
+}
+
+export interface EmailSyncResult {
+  checked: number;
+  stored: number;
+  skippedUnrelated: number;
+  linked: number;
+  stageUpdates: number;
+  byCategory: Record<string, number>;
+}
+
+export interface EmailTemplateInfo {
+  id: string;
+  name: string;
+  purpose: string;
+  subject: string;
+  body: string;
+  updatedAt: string;
+}
+
+export interface FollowUpInfo {
+  id: string;
+  applicationId: string;
+  applicationLabel: string;
+  attemptNumber: number;
+  scheduledFor: string;
+  status: FollowUpStatus;
+  draftId: string | null;
+}
+
+/** Placeholders templates may use */
+export const TEMPLATE_PLACEHOLDERS = ['candidateName', 'jobTitle', 'companyName', 'recruiterName', 'appliedDate', 'candidateEmail', 'candidatePhone'] as const;
+
+export interface DraftResult {
+  draft: EmailMessageInfo;
+  /** Placeholders that had no value (left blank - fill them in before sending) */
+  missing: string[];
+}
+

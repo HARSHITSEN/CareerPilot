@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-12-01 · Current phase: **6 - Application automation (complete)** · Next: **Phase 7 - Communication (Gmail)**_
+_Last updated: 2026-12-01 · Current phase: **7 - Communication (complete)** · Next: **Phase 8 - Interviews**_
 
 ## Phase overview
 
@@ -12,10 +12,19 @@ _Last updated: 2026-12-01 · Current phase: **6 - Application automation (comple
 | 4 | Common job model, LinkedIn/Naukri/other adapters, hiring-post search strategy, de-duplication | ✅ Complete |
 | 5 | Ghost-job & scam detection, company research, salary intelligence | ✅ Complete |
 | 6 | Tailored resumes, cover letters, application engine, approval center, CRM, task queue | ✅ Complete |
-| 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | ⏳ Next |
-| 8 | Interview prep, mock interviews, Google Calendar | Planned |
+| 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | ✅ Complete |
+| 8 | Interview prep, mock interviews, Google Calendar | ⏳ Next |
 | 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | Planned |
 | 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+
+## Completed (Phase 7)
+
+- **Gmail with your own Google Cloud OAuth client** (free; no CareerPilot servers). The Email Center walks you through creating it and shows the exact redirect URI. The client secret and tokens are AES-256-GCM encrypted and never returned by the API. Authorization code flow with **PKCE** and a single-use, 10-minute state; least-privilege scopes (`gmail.readonly` + `gmail.send` - no delete/modify). Disconnect revokes the token at Google. A revoked or expired grant is detected and shown as "Reconnect needed".
+- **Sync keeps only job-search mail:** messages from recruiters you recorded, from the domain of a company you applied to, or clearly job-related. Everything else is skipped and **never stored**. Promotions/social are excluded in the Gmail query.
+- **Reply detection:** a deterministic classifier (offer, rejection, interview invitation, application receipt, recruiter message) shows the exact phrase that matched; you can correct it. Linked applications move **forward only** (reply / interview invite → Response received, offer → Offer received, rejection → Rejected) with an "email" event on the timeline and a notification. Applications you haven't applied to yet are never changed.
+- **Drafts & approved sending:** editable templates with placeholders (missing values are left blank or "Hiring Team", never invented; unknown placeholders are rejected). Replies go to the right person and stay in the same Gmail thread. Sending needs an explicit confirmation for that exact email, is blocked during emergency stop, refuses leftover placeholders, protects against header injection, cannot send twice, and is capped at 20 per day. Without Gmail you can open the draft in your own mail app and mark it as sent.
+- **Follow-ups:** 7 days after applying with no reply, a follow-up draft is prepared for your review (at most two per application; a second one 7 days after the first was sent; a follow-up date you set also triggers one). A reply from the company cancels pending follow-ups. While automation runs, Gmail is synced every 3 hours and follow-ups are checked hourly - **nothing is ever sent automatically**.
+- **Pages:** Email Center (setup, Drafts & approvals, Job emails, Sent, Follow-ups, Templates); Application details lists the application's emails with a "Write email" button.
 
 ## Completed (Phase 6)
 
@@ -101,10 +110,10 @@ _Last updated: 2026-12-01 · Current phase: **6 - Application automation (comple
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 131 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers) | 77 | `npm run test:e2e -w @careerpilot/backend` |
-| Frontend unit (Vitest) | 42 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 25 | `npm run test:browser` |
+| Backend unit (Jest) | 143 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail) | 87 | `npm run test:e2e -w @careerpilot/backend` |
+| Frontend unit (Vitest) | 44 | `npm run test -w @careerpilot/frontend` |
+| Browser E2E (Playwright, isolated stack) | 28 | `npm run test:browser` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 
@@ -112,7 +121,7 @@ Covered (Phase 1): auth flows, CSRF, refresh-token reuse, logout invalidation, p
 
 ## Pending (by phase)
 
-See the phase table above. Not yet started: Gmail/Calendar OAuth, WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
+See the phase table above. Not yet started: Google Calendar, WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
 
 ## Blockers / constraints
 
@@ -127,7 +136,8 @@ See the phase table above. Not yet started: Gmail/Calendar OAuth, WebSockets for
 - Scanned (image-only) PDFs aren't supported yet (no OCR).
 - In dev mode, the first visit to each page can take a few seconds while the dev server compiles it.
 
-- Password-reset links are printed to the API console (no email delivery until Gmail in Phase 7). The UI says so explicitly.
+- Password-reset links are printed to the API console (the app's Gmail connection is per user and is not used for system mail). The UI says so explicitly.
+- Frontend unit tests (Vitest) occasionally crash with "Worker exited unexpectedly" when free RAM is low; rerunning passes.
 - The API runs in `nest start --watch` dev mode from the launcher; a compiled single-port production mode is planned for Phase 10.
 - PrimeIcons glyphs contribute a private-use character to some buttons' accessible names (cosmetic for screen readers).
 - `prisma` CLI advertises an 8.0 release candidate; intentionally staying on stable 7.10.1.

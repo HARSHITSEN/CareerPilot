@@ -38,7 +38,7 @@ export class IntegrationsService {
     return [
       ...platforms,
       fromHealth('ollama', 'Ollama (local AI)', 'ai', ollama, 'Runs local LLMs and embedding models for matching summaries, semantic similarity and resume suggestions. Configure models in Settings → Local AI.', 3, now),
-      fromHealth('redis', 'Redis', 'infrastructure', redis, 'Backs the BullMQ job queue for scheduled automation.', 6, now),
+      fromHealth('redis', 'Redis', 'infrastructure', redis, 'Optional. Automation uses a durable PostgreSQL task queue, so Redis is not required.', 6, now),
     ];
   }
 }
