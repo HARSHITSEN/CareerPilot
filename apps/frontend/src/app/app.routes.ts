@@ -28,6 +28,9 @@ const LIVE_PAGES: Record<string, () => Promise<unknown>> = {
   'applications/:id': () => import('./features/applications/application-detail.component').then((m) => m.ApplicationDetailComponent),
   recruiters: () => import('./features/applications/recruiters.component').then((m) => m.RecruitersComponent),
   email: () => import('./features/email/email-center.component').then((m) => m.EmailCenterComponent),
+  'interviews/prep': () => import('./features/interviews/interview-prep.component').then((m) => m.InterviewPrepComponent),
+  'interviews/mock': () => import('./features/interviews/mock-interview.component').then((m) => m.MockInterviewComponent),
+  'interviews/calendar': () => import('./features/interviews/interview-calendar.component').then((m) => m.InterviewCalendarComponent),
 };
 
 /** Extra route data per page (bound to component inputs). */

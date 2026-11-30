@@ -29,6 +29,9 @@ _Updated: 2026-11-30 · Phases 1-5 complete · Now: **Phase 6 - Application auto
   NODE_ENV=test via GOOGLE_AUTH_BASE/GOOGLE_TOKEN_BASE/GMAIL_API_BASE), gmail-connection.service.ts (OAuthState table, PKCE,
   encrypted creds in PlatformConnection 'gmail'), email.service.ts (sync/classify/link, drafts, send, follow-ups),
   EmailScheduler (queue tick hook, hourly). Phase 8 can read INTERVIEW_INVITE emails (EmailMessage.category) to propose interviews.
-- **8 Interviews:** question bank, mock interviews with rubric, interview records, Google Calendar + .ics fallback.
+- **8 Interviews:** DONE (branch phase-8). `apps/backend/src/interviews/`: question-bank.ts (curated, offline), scoring.ts
+  (rubric), invite-parser.ts (dates/zones/links with evidence), ics.ts, prep.service.ts (mock interviews; bank ids in
+  MockInterview.questionIds), interviews.service.ts (CRUD, proposals, Google Calendar sync with explicit confirm).
+  Calendar OAuth lives in email/gmail-connection.service.ts (provider 'google_calendar', same OAuth client, same callback).
 - **9 Career intelligence:** skill gaps from postings, learning roadmap, referral finder (assisted), analytics page.
 - **10 Reliability:** single-port production serving, security headers/CSP, SSE live updates, queue recovery, Cloudflare Tunnel docs.
