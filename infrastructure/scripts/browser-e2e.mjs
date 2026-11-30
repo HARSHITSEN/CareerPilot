@@ -67,13 +67,23 @@ const stopAll = () => {
 process.on('exit', stopAll);
 process.on('SIGINT', () => process.exit(130));
 
+// Build the web app once and serve the static files: far lighter than a second `ng serve`
+// (which also deadlocks when it shares .angular/cache with the user's running dev server).
+console.log('> Building web app (separate output folder, no shared cache)');
+const webOut = path.join(os.tmpdir(), 'careerpilot-e2e-web');
+if (
+  run('npx', ['ng', 'build', '--configuration', 'development', '--output-path', webOut], {
+    cwd: frontend,
+    env: { ...process.env, NG_CLI_ANALYTICS: 'false', NG_PERSISTENT_BUILD_CACHE: '0' },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  }).status !== 0
+)
+  process.exit(1);
+
 console.log('> Starting API on :3100 and web app on :4300');
 children.push(spawn(process.execPath, ['dist-e2e/main.js'], { cwd: backend, env: apiEnv, stdio: ['ignore', 'ignore', 'inherit'] }));
-children.push(
-  spawn('npx', ['ng', 'serve', '--port', '4300', '--proxy-config', 'proxy.e2e.json'], // No shared disk cache: a second dev server sharing .angular/cache with yours can deadlock.
-  { cwd: frontend, env: { ...process.env, NG_CLI_ANALYTICS: 'false', NG_PERSISTENT_BUILD_CACHE: '0' }, stdio: 'ignore', shell: isWin }),
-);
-if (!(await waitForPort(3100, 'API', 90_000)) || !(await waitForPort(4300, 'web app', 300_000))) process.exit(1);
+children.push(spawn(process.execPath, [path.join(root, 'infrastructure', 'scripts', 'static-proxy.mjs'), path.join(webOut, 'browser'), '4300', '3100'], { stdio: 'ignore' }));
+if (!(await waitForPort(3100, 'API', 90_000)) || !(await waitForPort(4300, 'web app', 30_000))) process.exit(1);
 
 console.log('> Running Playwright');
 // shell:true on Windows joins args with spaces - quote any that contain spaces or shell metacharacters.

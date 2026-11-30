@@ -32,6 +32,8 @@ export interface JobInput {
   source: JobSourceKey;
   /** Structured values from a source (e.g. an ATS API) take precedence over text extraction */
   overrides?: Partial<JobRequirements>;
+  /** Automatic discovery must not revive jobs the user deleted or that were removed as duplicates. */
+  skipIfDeleted?: boolean;
 }
 
 /** Normalised identity used for duplicate prevention across sources. */
@@ -58,13 +60,14 @@ export class MatchingService {
   /** Paste-a-job-description analysis (works before any job source is connected). */
   async analyze(userId: string, dto: AnalyzeJobRequest): Promise<JobMatchResult> {
     if (dto.description.trim().length < 80) throw new BadRequestException('Paste the full job description (at least a few sentences).');
-    const { job } = await this.upsertJob(userId, { ...dto, source: dto.url ? 'url_import' : 'manual' });
+    const { source, ...rest } = dto;
+    const { job } = await this.upsertJob(userId, { ...rest, source: source && source !== 'manual' ? source : dto.url ? 'url_import' : 'manual' });
     await this.audit.record({ userId, action: 'job.analyzed', source: 'USER', result: 'SUCCESS', metadata: { jobId: job.id } });
     return this.computeMatch(userId, job.id);
   }
 
   /** Creates or refreshes a job (duplicate-safe). Used by manual import and by job sources. */
-  async upsertJob(userId: string, input: JobInput): Promise<{ job: { id: string }; created: boolean }> {
+  async upsertJob(userId: string, input: JobInput): Promise<{ job: { id: string }; created: boolean; skipped?: boolean }> {
     const text = sanitizeJobText(input.description);
     const req = { ...extractRequirements(text, { title: input.title, company: input.company, location: input.location }), ...stripUndefined(input.overrides ?? {}) };
     const companyName = (req.company ?? input.company ?? 'Unknown company').slice(0, 160);
@@ -91,6 +94,7 @@ export class MatchingService {
       status: 'ACTIVE' as const,
     };
     const existing = await this.prisma.job.findUnique({ where: { userId_dedupeHash: { userId, dedupeHash: hash } } });
+    if (existing?.deletedAt && input.skipIfDeleted) return { job: existing, created: false, skipped: true };
     const job = existing
       ? await this.prisma.job.update({ where: { id: existing.id }, data: { ...fields, deletedAt: null } })
       : await this.prisma.job.create({ data: { ...fields, userId, sourceId, dedupeHash: hash } });

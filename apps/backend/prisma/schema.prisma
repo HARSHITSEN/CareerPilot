@@ -271,6 +271,7 @@ model User {
   integrationHealth    IntegrationHealth[]
   consents             UserConsent[]
   aiSettings           AiSettings?
+  jobFeeds             JobFeed[]
   referrals            Referral[]
 }
 
@@ -1216,4 +1217,34 @@ model EmbeddingCache {
   createdAt   DateTime @default(now())
 
   @@unique([model, contentHash])
+}
+
+// =====================================================================
+// Job discovery feeds (Phase 4)
+// =====================================================================
+
+enum FeedProvider {
+  GREENHOUSE
+  LEVER
+  ASHBY
+  REMOTIVE
+}
+
+/// An automatic job source: a company's public ATS board (token) or a Remotive search (token = query)
+model JobFeed {
+  id            String       @id @default(cuid())
+  userId        String
+  provider      FeedProvider
+  token         String
+  label         String
+  enabled       Boolean      @default(true)
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?
+  lastFound     Int?
+  createdAt     DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider, token])
 }

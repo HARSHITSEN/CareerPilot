@@ -49,6 +49,15 @@ describe('extractRequirements', () => {
     expect(r).toMatchObject({ experienceMinMonths: 60, experienceMaxMonths: 96, salaryMinLpa: 18, salaryMaxLpa: 28, education: 'bachelor', immediateJoiner: true });
     expect(r.responsibilities.length).toBeGreaterThanOrEqual(3);
   });
+  it.each([
+    ["We're hiring! Angular Developer", 'Angular Developer'],
+    ['#Hiring: Senior Frontend Engineer', 'Senior Frontend Engineer'],
+    ['Urgently hiring - React Developer', 'React Developer'],
+    ['Angular Developer | Pune', 'Angular Developer'],
+  ])('cleans hiring-post title "%s"', (line, title) => {
+    expect(extractRequirements(`${line}\nSome description text.`).title).toBe(title);
+  });
+
   it('returns unknowns instead of guessing', () => {
     const sparse = extractRequirements('We need someone great to join us.');
     expect(sparse).toMatchObject({ location: null, workMode: null, experienceMinMonths: null, salaryMaxLpa: null, education: null, requiredSkills: [] });

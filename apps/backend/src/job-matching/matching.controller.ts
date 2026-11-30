@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
 import type { JobMatchResult } from '@careerpilot/shared-types';
 import { AuthContext, CurrentUser } from '../common/decorators/current-user.decorator';
 import { MatchingService } from './matching.service';
@@ -14,6 +14,8 @@ export class AnalyzeJobDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(160) company?: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(160) location?: string;
   @IsOptional() @Transform(trim) @IsUrl({ require_protocol: true, protocols: ['http', 'https'] }) @MaxLength(1000) url?: string;
+  /** Where the pasted job came from (e.g. a LinkedIn post) - used for platform performance analytics. */
+  @IsOptional() @IsIn(['manual', 'linkedin', 'naukri', 'indeed', 'foundit', 'wellfound', 'glassdoor']) source?: 'manual' | 'linkedin' | 'naukri' | 'indeed' | 'foundit' | 'wellfound' | 'glassdoor';
 }
 
 class ListQuery {

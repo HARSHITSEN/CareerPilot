@@ -12,7 +12,7 @@ import { UpdateAutomationSettingsDto } from './dto/automation-settings.dto';
  * can never start a pipeline that does not exist yet.
  */
 export const PIPELINE_CAPABILITIES = {
-  jobSourceAdapters: false, // Phase 4
+  jobSourceAdapters: true, // Phase 4: public ATS feeds + Remotive; LinkedIn/Naukri are user-assisted
   applicationPipeline: false, // Phase 6
 } as const;
 
@@ -50,16 +50,22 @@ export class AutomationService {
 
   async readiness(userId: string, cfg?: ConfigRow): Promise<ReadinessCheck[]> {
     cfg ??= await this.config(userId);
-    const [profile, masterResume, redis] = await Promise.all([
+    const [profile, masterResume, redis, feeds] = await Promise.all([
       this.prisma.userProfile.findUnique({ where: { userId }, select: { targetDesignation: true } }),
       this.prisma.resume.count({ where: { userId, isMaster: true, deletedAt: null, parseStatus: 'PARSED' } }),
       this.health.checkRedis(),
+      this.prisma.jobFeed.count({ where: { userId, enabled: true } }),
     ]);
     return [
       { key: 'emergency', label: 'Emergency stop cleared', passed: cfg.state !== 'EMERGENCY_STOPPED', detail: cfg.state === 'EMERGENCY_STOPPED' ? 'Clear the emergency stop to re-enable automation.' : 'No emergency stop active.' },
       { key: 'profile', label: 'Target role set', passed: !!profile?.targetDesignation, detail: profile?.targetDesignation ? `Targeting "${profile.targetDesignation}".` : 'Set a target designation in your Candidate Profile.' },
       { key: 'resume', label: 'Master resume parsed', passed: masterResume > 0, detail: masterResume > 0 ? 'Master resume available.' : 'Upload your resume on the Resumes page and make sure it parsed.' },
-      { key: 'sources', label: 'Job source adapters', passed: PIPELINE_CAPABILITIES.jobSourceAdapters, detail: 'LinkedIn, Naukri and other source adapters arrive in Phase 4.' },
+      {
+        key: 'sources',
+        label: 'Automatic job sources',
+        passed: feeds > 0,
+        detail: feeds > 0 ? `${feeds} automatic source(s) enabled.` : 'Add a company careers board or a remote-jobs search on the Job Discovery page. (LinkedIn/Naukri are searched manually in your browser.)',
+      },
       { key: 'queue', label: 'Background queue (Redis)', passed: redis.state === 'up', detail: redis.detail },
       { key: 'pipeline', label: 'Application pipeline', passed: PIPELINE_CAPABILITIES.applicationPipeline, detail: 'Discovery → verification → matching → application pipeline arrives in Phase 6.' },
     ];

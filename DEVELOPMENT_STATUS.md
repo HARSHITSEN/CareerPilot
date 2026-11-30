@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-11-29 · Current phase: **2 - Resume & candidate profile (complete)** · Next: **Phase 3 - AI foundation (Ollama)**_
+_Last updated: 2026-11-30 · Current phase: **4 - Job discovery (complete)** · Next: **Phase 5 - Job intelligence**_
 
 ## Phase overview
 
@@ -9,13 +9,25 @@ _Last updated: 2026-11-29 · Current phase: **2 - Resume & candidate profile (co
 | 1 | Foundation: monorepo, Angular, NestJS, Tailwind, PrimeNG, DB, design system, auth, layout | ✅ Complete |
 | 2 | Resume upload & parsing, candidate profile, onboarding, job preferences, filters | ✅ Complete |
 | 3 | Ollama integration, model config, embeddings, resume intelligence, job matching | ✅ Complete |
-| 4 | Common job model, LinkedIn/Naukri/other adapters, hiring-post search strategy, de-duplication | ⏳ Next |
-| 5 | Ghost-job & scam detection, company research, salary intelligence | Planned |
+| 4 | Common job model, LinkedIn/Naukri/other adapters, hiring-post search strategy, de-duplication | ✅ Complete |
+| 5 | Ghost-job & scam detection, company research, salary intelligence | ⏳ Next |
 | 6 | Tailored resumes, cover letters, application engine, approval center, CRM, BullMQ | Planned |
 | 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | Planned |
 | 8 | Interview prep, mock interviews, Google Calendar | Planned |
 | 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | Planned |
 | 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+
+## Completed (Phase 4)
+
+- **Automatic sources (official public APIs):** Greenhouse Job Board API, Lever Postings API, Ashby Job Posting API (per watched company) and the Remotive remote-jobs API. Add a source by careers link (`boards.greenhouse.io/…`, `jobs.lever.co/…`, `jobs.ashbyhq.com/…`) or by name; each is verified by fetching it once. Sources can be enabled or disabled, show the last run and last error, and are stored in the new `JobFeed` table.
+- **Discovery runs:** "Find jobs now" checks every enabled source. Jobs are kept only if relevant to your target roles, keywords or at least 3 of your skills (big company boards don't flood the feed). Each run is recorded as an `AutomationExecution`, creates a notification for new jobs, and is limited to one run per 2 minutes. A failing source is reported without stopping the others.
+- **Duplicate handling:** the same title + company + location is one job, and identical text at the same company is a duplicate listing (kept once). Removed or deleted jobs are never revived by later runs. Identical text at *different* companies is kept, to be flagged by ghost-job detection in Phase 5.
+- **Import by URL:** reads schema.org JobPosting data (title, company, location, remote flag, employment type, INR salary per year or month, posted date, expiry) from public job pages. Expired, removed and unstructured pages get honest messages. LinkedIn, Naukri, Indeed and Glassdoor links are refused with "paste the description instead", because those sites require sign-in.
+- **SSRF-safe fetching:** http/https only, standard ports only, no embedded credentials, DNS checked against private, loopback, link-local and metadata ranges on every redirect hop, 10 s timeout, 3 MB cap.
+- **LinkedIn & Naukri (user-assisted):** search links built from your saved strategies (LinkedIn *posts* with your exact `Role AND (Hiring OR Requirements)` query, LinkedIn *jobs* / Top matches with location, work-mode and freshness filters, Naukri with city, experience and job age, plus Indeed, Foundit, Glassdoor and Wellfound). They open in your own browser. Opening one records a search-history timestamp. Pasted jobs are attributed to the platform they came from.
+- **Pages:** Job Discovery (unified feed with search, score, work mode, source, posted-within, shortlisted filters, sorting, pagination, import dialog and sources panel), LinkedIn Jobs and Naukri Jobs (strategies, quick search, paste import, imported jobs), Job Details (full description as plain text, facts, explainable match, shortlist, official apply link, optimize resume).
+- **Automation readiness:** the "Automatic job sources" check passes once at least one source is enabled.
+- **Browser tests** now build the web app once and serve the static files. That's much lighter than a second dev server on a memory-constrained PC.
 
 ## Completed (Phase 3)
 
@@ -69,10 +81,10 @@ _Last updated: 2026-11-29 · Current phase: **2 - Resume & candidate profile (co
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 47 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files) | 37 | `npm run test:e2e -w @careerpilot/backend` |
+| Backend unit (Jest) | 104 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board and Ollama servers) | 55 | `npm run test:e2e -w @careerpilot/backend` |
 | Frontend unit (Vitest) | 39 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 11 | `npm run test:browser` |
+| Browser E2E (Playwright, isolated stack) | 17 | `npm run test:browser` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 
