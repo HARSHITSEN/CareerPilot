@@ -613,3 +613,164 @@ export interface AssistedPresetLinks {
 
 /** Platforms a pasted job can be attributed to. */
 export type ImportSource = 'manual' | 'linkedin' | 'naukri' | 'indeed' | 'foundit' | 'wellfound' | 'glassdoor';
+
+// ---------- Job intelligence (Phase 5) ----------
+export type VerificationStatus = 'VERIFIED' | 'LIKELY_ACTIVE' | 'NEEDS_VERIFICATION' | 'SUSPICIOUS' | 'EXPIRED' | 'CLOSED';
+export type ScamRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type EvidenceResult = 'pass' | 'warn' | 'fail' | 'unknown';
+
+export interface EvidenceItem {
+  check: string;
+  label: string;
+  result: EvidenceResult;
+  detail: string;
+  sourceUrl?: string | null;
+}
+
+export interface ScamSignal {
+  key: string;
+  label: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  /** The exact text that triggered the signal */
+  excerpt: string | null;
+}
+
+export interface JobVerificationInfo {
+  jobId: string;
+  jobTitle: string;
+  companyName: string;
+  sourceName: string;
+  status: VerificationStatus;
+  confidence: number;
+  scamRisk: ScamRiskLevel;
+  scamSignals: ScamSignal[];
+  evidence: EvidenceItem[];
+  reasons: string[];
+  sourceUrls: string[];
+  overriddenByUser: boolean;
+  overrideReason: string | null;
+  /** Automation may only act on jobs where this is true */
+  safeToAutoApply: boolean;
+  checkedAt: string;
+}
+
+export interface FactWithSource<T = string> {
+  value: T | null;
+  source: string | null;
+  sourceUrl: string | null;
+  retrievedAt: string | null;
+  confidence: 'high' | 'medium' | 'low' | null;
+}
+
+export interface CompanyReviewInfo {
+  id: string;
+  source: string;
+  sourceUrl: string;
+  category: string | null;
+  rating: number | null;
+  summary: string | null;
+  confidence: number;
+  sourceDate: string | null;
+  collectedAt: string;
+}
+
+export interface CompanySalaryPoint {
+  id: string | null;
+  role: string;
+  minLpa: number | null;
+  maxLpa: number | null;
+  source: string;
+  sourceUrl: string | null;
+  collectedAt: string;
+}
+
+export interface CompanySummary {
+  id: string;
+  name: string;
+  jobCount: number;
+  bestScore: number | null;
+  industry: string | null;
+  lastResearchedAt: string | null;
+}
+
+export interface CompanyDetail {
+  id: string;
+  name: string;
+  overview: FactWithSource;
+  website: FactWithSource;
+  industry: FactWithSource;
+  headquarters: FactWithSource;
+  employeeCount: FactWithSource<number>;
+  foundedYear: FactWithSource<number>;
+  wikipediaUrl: string | null;
+  lastResearchedAt: string | null;
+  reviews: CompanyReviewInfo[];
+  riskNotes: CompanyReviewInfo[];
+  averageCitedRating: number | null;
+  salaries: CompanySalaryPoint[];
+  jobs: { id: string; title: string; score: number | null; status: VerificationStatus | null }[];
+}
+
+export interface SalaryMarketStats {
+  role: string;
+  experienceYears: number | null;
+  sampleSize: number;
+  minLpa: number | null;
+  medianLpa: number | null;
+  p75Lpa: number | null;
+  maxLpa: number | null;
+  insufficientData: boolean;
+  samples: { jobId: string; title: string; companyName: string; minLpa: number; maxLpa: number; experienceMinYears: number | null; url: string | null }[];
+}
+
+export interface TakeHomeInput {
+  ctcLpa: number;
+  variablePercent?: number;
+  basicPercent?: number;
+  employerPfInCtc?: boolean;
+  pfCapped?: boolean;
+  professionalTaxAnnual?: number;
+  otherDeductionsAnnual?: number;
+}
+
+export interface TakeHomeResult {
+  ctcAnnual: number;
+  fixedAnnual: number;
+  variableAnnual: number;
+  basicAnnual: number;
+  employerPfAnnual: number;
+  employeePfAnnual: number;
+  grossSalaryAnnual: number;
+  taxableIncome: number;
+  incomeTax: number;
+  cess: number;
+  surcharge: number;
+  totalTax: number;
+  professionalTax: number;
+  inHandAnnual: number;
+  inHandMonthly: number;
+  /** Fixed-pay month, excluding variable/bonus */
+  inHandMonthlyFixedOnly: number;
+  assumptions: string[];
+}
+
+export interface OfferInput {
+  label: string;
+  ctcLpa: number;
+  variablePercent?: number;
+  joiningBonus?: number;
+  notes?: string;
+}
+
+export interface NegotiationAdvice {
+  offerLpa: number;
+  marketMedianLpa: number | null;
+  marketP75Lpa: number | null;
+  expectedLpa: number | null;
+  suggestedCounterLpa: number;
+  walkAwayLpa: number | null;
+  rationale: string[];
+  talkingPoints: string[];
+  script: string;
+  disclaimer: string;
+}

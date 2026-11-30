@@ -21,6 +21,9 @@ const LIVE_PAGES: Record<string, () => Promise<unknown>> = {
   'jobs/linkedin': () => import('./features/jobs/assisted-platform.component').then((m) => m.AssistedPlatformComponent),
   'jobs/naukri': () => import('./features/jobs/assisted-platform.component').then((m) => m.AssistedPlatformComponent),
   'jobs/:id': () => import('./features/jobs/job-detail.component').then((m) => m.JobDetailComponent),
+  verification: () => import('./features/verification/verification.component').then((m) => m.VerificationComponent),
+  companies: () => import('./features/companies/companies.component').then((m) => m.CompaniesComponent),
+  salary: () => import('./features/salary/salary.component').then((m) => m.SalaryComponent),
 };
 
 /** Extra route data per page (bound to component inputs). */

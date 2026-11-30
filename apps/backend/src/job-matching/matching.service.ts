@@ -9,6 +9,7 @@ import { JobSourceKey, JobSourcesService } from '../job-sources/job-sources.serv
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeSkillName } from '../resumes/parser/skill-dictionary';
 import { extractRequirements } from './job-text';
+import { VerificationService } from '../job-intelligence/verification.service';
 import { CandidateFacts, educationLevelOf, scoreMatch } from './match-engine';
 
 type JobWithAll = Prisma.JobGetPayload<{ include: { description: true; match: true; source: true } }>;
@@ -34,6 +35,14 @@ export interface JobInput {
   overrides?: Partial<JobRequirements>;
   /** Automatic discovery must not revive jobs the user deleted or that were removed as duplicates. */
   skipIfDeleted?: boolean;
+  /** The JobFeed that listed this job (official board) */
+  feedId?: string | null;
+  /** Expiry published by the source */
+  validThrough?: Date | null;
+}
+
+export function normalizeCompany(name: string): string {
+  return name.toLowerCase().replace(/\(.*?\)/g, '').replace(/\b(pvt|private|ltd|limited|inc|llc|llp|corp|corporation|co)\b\.?/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 /** Normalised identity used for duplicate prevention across sources. */
@@ -55,6 +64,7 @@ export class MatchingService {
     private readonly ai: AiService,
     private readonly sources: JobSourcesService,
     private readonly audit: AuditLogService,
+    private readonly verification: VerificationService,
   ) {}
 
   /** Paste-a-job-description analysis (works before any job source is connected). */
@@ -63,7 +73,10 @@ export class MatchingService {
     const { source, ...rest } = dto;
     const { job } = await this.upsertJob(userId, { ...rest, source: source && source !== 'manual' ? source : dto.url ? 'url_import' : 'manual' });
     await this.audit.record({ userId, action: 'job.analyzed', source: 'USER', result: 'SUCCESS', metadata: { jobId: job.id } });
-    return this.computeMatch(userId, job.id);
+    const result = await this.computeMatch(userId, job.id);
+    // Ghost/scam assessment; the link (if any) is checked once because the user asked for this job.
+    await this.verification.verifyJob(userId, job.id, { checkUrl: !!dto.url });
+    return result;
   }
 
   /** Creates or refreshes a job (duplicate-safe). Used by manual import and by job sources. */
@@ -74,7 +87,16 @@ export class MatchingService {
     const hash = dedupeHash(req.title, companyName, req.location);
     const contentHash = createHash('sha256').update(text).digest('hex');
     const sourceId = await this.sources.idFor(input.source);
+    // Shared company record (public facts only); unknown companies are not linked.
+    const normalized = normalizeCompany(companyName);
+    const company =
+      normalized && companyName !== 'Unknown company'
+        ? await this.prisma.company.upsert({ where: { normalizedName: normalized }, create: { name: companyName, normalizedName: normalized }, update: {}, select: { id: true } })
+        : null;
     const fields = {
+      companyId: company?.id ?? null,
+      ...(input.feedId !== undefined ? { feedId: input.feedId } : {}),
+      ...(input.validThrough !== undefined ? { validThrough: input.validThrough } : {}),
       title: req.title,
       companyName,
       location: req.location,

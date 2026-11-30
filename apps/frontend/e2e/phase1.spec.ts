@@ -61,8 +61,8 @@ test('every sidebar link opens a real or clearly-labelled planned page', async (
     await expect(page.locator('h1'), 'h1 on ' + href).toHaveCount(1);
   }
   // A feature that is still planned shows an honest "planned" page
-  await page.goto('/verification');
-  await expect(page.getByText('Planned · Phase 5')).toBeVisible();
+  await page.goto('/applications');
+  await expect(page.getByText('Planned · Phase 6')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/04-planned.png`, fullPage: true });
 });
 

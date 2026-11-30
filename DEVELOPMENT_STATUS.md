@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-11-30 · Current phase: **4 - Job discovery (complete)** · Next: **Phase 5 - Job intelligence**_
+_Last updated: 2026-11-30 · Current phase: **5 - Job intelligence (complete)** · Next: **Phase 6 - Application automation**_
 
 ## Phase overview
 
@@ -10,12 +10,22 @@ _Last updated: 2026-11-30 · Current phase: **4 - Job discovery (complete)** · 
 | 2 | Resume upload & parsing, candidate profile, onboarding, job preferences, filters | ✅ Complete |
 | 3 | Ollama integration, model config, embeddings, resume intelligence, job matching | ✅ Complete |
 | 4 | Common job model, LinkedIn/Naukri/other adapters, hiring-post search strategy, de-duplication | ✅ Complete |
-| 5 | Ghost-job & scam detection, company research, salary intelligence | ⏳ Next |
-| 6 | Tailored resumes, cover letters, application engine, approval center, CRM, BullMQ | Planned |
+| 5 | Ghost-job & scam detection, company research, salary intelligence | ✅ Complete |
+| 6 | Tailored resumes, cover letters, application engine, approval center, CRM, BullMQ | ⏳ Next |
 | 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | Planned |
 | 8 | Interview prep, mock interviews, Google Calendar | Planned |
 | 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | Planned |
 | 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+
+## Completed (Phase 5)
+
+- **Ghost-job detection** (deterministic, evidence-first): published expiry date, removal from the company's official board (detected on the next discovery run), job-link liveness (404/410 = closed; "no longer accepting applications" = expired; sign-in sites are not fetched and are honestly marked "check manually"), posting age, reposting at the same company, identical text under other company names, very short descriptions, scam risk. Six verdicts: Verified, Likely active, Needs verification, Suspicious, Expired, Closed, each with a confidence score, reasons, evidence and source links. **"Verified" requires positive evidence from an official company board.** Pasted jobs without a link start as "Needs verification". Closed and expired jobs are archived.
+- **Scam detection:** registration/training/security fees, bank/OTP/CVV requests, Aadhaar/PAN before an interview, WhatsApp/Telegram-only contact, "no interview / guaranteed job", easy-money claims, urgency pressure, crypto/gift-card payment, recruiters on free personal email, link shorteners, spam-prone domains, look-alike company domains, unrealistic fresher pay. Each signal shows the exact text that triggered it. Risk levels are Low, Medium, High and Critical.
+- **Automation gate:** `safeToAutoApply` only for Verified/Likely-active jobs with low scam risk and at least your minimum verification confidence. A manual override needs a reason and confirmation, keeps the evidence, is audited, and never unlocks automation for high-risk scams.
+- **Every discovered or imported job is verified automatically.** Official-board jobs use the fresh listing as evidence (no extra request); imported pages reuse the fetch already made; pasted jobs with a link get one polite check.
+- **Company intelligence:** every job is linked to a shared `Company` record (public facts only). Research uses the Wikipedia REST API (a page is only accepted if it is clearly about a business with a matching name), Wikidata (website, industry, headquarters, employees, founding year) and the official website's meta description. Each fact stores its source, link, retrieval date and confidence; anything missing shows "Insufficient data". Reviews, culture notes, risk notes (e.g. layoffs) and salary figures come only from sources **you** cite with a link, are private to your account, and are never scraped from Glassdoor or AmbitionBox.
+- **Salary intelligence:** market range (lowest, median, 75th percentile, highest) built only from postings you collected that state a salary, filtered by role and ±2 years of experience; fewer than 3 data points shows "Insufficient data". Indian take-home calculator under the new regime for FY 2025-26 (slabs, Section 87A rebate up to ₹12L with marginal relief, ₹75,000 standard deduction, 4% cess, surcharge above ₹50L), with PF, professional tax, variable pay and every assumption listed. Offer comparison including first-year cash with joining bonus. Negotiation advice: a counter-offer within a credible +5% to +30% band, a walk-away figure, talking points from your verified skills and a message script, clearly labelled as guidance.
+- **Pages:** Job Verification (status summary with filters, evidence panel, re-check, confirmed override), Companies (sourced facts, research, cited reviews, risk notes and salaries, your jobs there), Salary Intelligence (Market, Take-home, Compare offers, Negotiate), plus a "Is this job real and open?" panel on Job Details. Rupee amounts use Indian digit grouping (₹12,00,000).
 
 ## Completed (Phase 4)
 
@@ -81,10 +91,10 @@ _Last updated: 2026-11-30 · Current phase: **4 - Job discovery (complete)** · 
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 104 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board and Ollama servers) | 55 | `npm run test:e2e -w @careerpilot/backend` |
+| Backend unit (Jest) | 121 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers) | 69 | `npm run test:e2e -w @careerpilot/backend` |
 | Frontend unit (Vitest) | 39 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 17 | `npm run test:browser` |
+| Browser E2E (Playwright, isolated stack) | 21 | `npm run test:browser` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 
