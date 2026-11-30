@@ -471,6 +471,7 @@ export interface AnalyzeJobRequest {
   company?: string;
   location?: string;
   url?: string;
+  source?: 'manual' | 'linkedin' | 'naukri' | 'indeed' | 'foundit' | 'wellfound' | 'glassdoor';
 }
 
 // ---------- Resume optimizer (Phase 3) ----------
@@ -521,3 +522,94 @@ export interface ResumeVersionInfo {
   createdAt: string;
   content: ResumeVersionContent;
 }
+
+// ---------- Job discovery (Phase 4) ----------
+export type FeedProviderKey = 'GREENHOUSE' | 'LEVER' | 'ASHBY' | 'REMOTIVE';
+
+export interface JobFeedInfo {
+  id: string;
+  provider: FeedProviderKey;
+  token: string;
+  label: string;
+  enabled: boolean;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  lastFound: number | null;
+}
+
+export interface DiscoveryFeedResult {
+  feedId: string;
+  label: string;
+  fetched: number;
+  relevant: number;
+  created: number;
+  updated: number;
+  duplicates: number;
+  error: string | null;
+}
+
+export interface DiscoveryRunResult {
+  startedAt: string;
+  finishedAt: string;
+  feeds: DiscoveryFeedResult[];
+  totals: { fetched: number; relevant: number; created: number; updated: number; duplicates: number; errors: number };
+}
+
+export interface JobListItem {
+  id: string;
+  title: string;
+  companyName: string;
+  location: string | null;
+  workMode: WorkMode | null;
+  salaryMinLpa: number | null;
+  salaryMaxLpa: number | null;
+  postedAt: string | null;
+  discoveredAt: string;
+  sourceKey: string;
+  sourceName: string;
+  score: number | null;
+  missingSkills: number;
+  shortlisted: boolean;
+  url: string | null;
+  applyUrl: string | null;
+}
+
+export interface JobDetail extends JobListItem {
+  description: string;
+  employmentType: EmploymentType | null;
+  experienceMinMonths: number | null;
+  experienceMaxMonths: number | null;
+  salaryRaw: string | null;
+  match: JobMatchResult | null;
+}
+
+export interface JobListQuery {
+  q?: string;
+  source?: string;
+  minScore?: number;
+  workMode?: WorkMode;
+  shortlisted?: boolean;
+  postedWithinDays?: number;
+  sort?: 'score' | 'recent';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AssistedSearchLink {
+  platform: string;
+  label: string;
+  url: string;
+}
+
+export interface AssistedPresetLinks {
+  presetId: string;
+  name: string;
+  query: string;
+  platform: string | null;
+  lastRunAt: string | null;
+  links: AssistedSearchLink[];
+}
+
+/** Platforms a pasted job can be attributed to. */
+export type ImportSource = 'manual' | 'linkedin' | 'naukri' | 'indeed' | 'foundit' | 'wellfound' | 'glassdoor';

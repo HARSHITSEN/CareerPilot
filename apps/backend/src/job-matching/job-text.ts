@@ -48,7 +48,15 @@ function guessTitle(lines: string[]): string | null {
     if (m) return m[1]!.trim();
   }
   for (const l of lines.slice(0, 6)) {
-    if (l && l.length <= 90 && roleWord.test(l) && !/[.!?]$/.test(l)) return l.replace(/^(we are hiring|hiring|urgent(ly)? hiring)\s*[:\-!]*\s*/i, '').replace(/\s*[|–—-]\s*.*$/, '').trim() || null;
+    if (l && l.length <= 90 && roleWord.test(l) && !/[.?]$/.test(l)) {
+      // "We're hiring! Angular Developer", "#Hiring: ...", "Urgently hiring - ..."
+      const t = l
+        .replace(/^[#\s]*(we('|’)re hiring|we are hiring|now hiring|hiring alert|urgent(ly)? hiring|hiring)\s*[:\-!–—|]*\s*/i, '')
+        .replace(/\s*[|–—-]\s*.*$/, '')
+        .replace(/[!]+$/, '')
+        .trim();
+      if (t && roleWord.test(t)) return t;
+    }
   }
   const hiring = lines.join(' ').match(/(?:hiring|looking for)\s+(?:an?\s+)?((?:senior|sr\.?|junior|jr\.?|lead|principal|staff)?\s*[A-Z][\w.+#/ -]{2,40}?(?:developer|engineer|architect|lead))/i);
   return hiring ? hiring[1]!.trim() : null;

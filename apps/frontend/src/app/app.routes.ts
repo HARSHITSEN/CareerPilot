@@ -17,6 +17,16 @@ const LIVE_PAGES: Record<string, () => Promise<unknown>> = {
   'resume/:id/review': () => import('./features/resumes/resume-review.component').then((m) => m.ResumeReviewComponent),
   matching: () => import('./features/matching/matching.component').then((m) => m.MatchingComponent),
   'resume/optimizer': () => import('./features/resume-optimizer/resume-optimizer.component').then((m) => m.ResumeOptimizerComponent),
+  jobs: () => import('./features/jobs/jobs.component').then((m) => m.JobsComponent),
+  'jobs/linkedin': () => import('./features/jobs/assisted-platform.component').then((m) => m.AssistedPlatformComponent),
+  'jobs/naukri': () => import('./features/jobs/assisted-platform.component').then((m) => m.AssistedPlatformComponent),
+  'jobs/:id': () => import('./features/jobs/job-detail.component').then((m) => m.JobDetailComponent),
+};
+
+/** Extra route data per page (bound to component inputs). */
+const PAGE_DATA: Record<string, Record<string, unknown>> = {
+  'jobs/linkedin': { platform: 'linkedin' },
+  'jobs/naukri': { platform: 'naukri' },
 };
 
 /** Extra guards per page. */
@@ -33,7 +43,7 @@ export const featureRoutes: Routes = ALL_NAV_ITEMS.map((item) => {
   return {
     path: item.path,
     title: `${item.label} · CareerPilot`,
-    data: { navLabel: item.label, navSection: sectionOf(item), feature: item },
+    data: { navLabel: item.label, navSection: sectionOf(item), feature: item, ...(PAGE_DATA[item.path] ?? {}) },
     loadComponent: (live ?? loadPlanned) as () => Promise<never>,
     ...(PAGE_GUARDS[item.path] ? { canActivate: PAGE_GUARDS[item.path] } : {}),
   };

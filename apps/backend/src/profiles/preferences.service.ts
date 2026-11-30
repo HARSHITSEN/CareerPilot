@@ -10,13 +10,18 @@ type PrefRow = Prisma.JobPreferenceGetPayload<object>;
 type PresetRow = Prisma.JobSearchPresetGetPayload<object>;
 
 /** The LinkedIn hiring-post strategy from the product brief, offered as a starting point. */
-export const SUGGESTED_PRESETS = (role: string) => [
-  { name: `${role} - hiring posts`, platform: 'linkedin', query: `${role} AND (Hiring OR Requirements)` },
-  { name: `${role} - immediate joiner`, platform: 'linkedin', query: `"${role}" "Immediate Joiner"` },
-  { name: `${role} - openings & walk-ins`, platform: 'linkedin', query: `"${role}" (Opening OR "Walk-in" OR "Job Opportunity")` },
-  { name: `Senior ${role} - hiring`, platform: 'linkedin', query: `"Senior ${role}" Hiring` },
-  { name: `${role} - Naukri`, platform: 'naukri', query: role },
-];
+export const SUGGESTED_PRESETS = (role: string) => {
+  // Seniority variant: "Senior X" for a plain role; the plain role for an already-senior one.
+  const base = role.replace(/^(senior|sr\.?|lead|principal)\s+/i, '').trim();
+  const variant = base === role ? `Senior ${role}` : base;
+  return [
+    { name: `${role} - hiring posts`, platform: 'linkedin', query: `${role} AND (Hiring OR Requirements)` },
+    { name: `${role} - immediate joiner`, platform: 'linkedin', query: `"${role}" "Immediate Joiner"` },
+    { name: `${role} - openings & walk-ins`, platform: 'linkedin', query: `"${role}" (Opening OR "Walk-in" OR "Job Opportunity")` },
+    { name: `${variant} - hiring`, platform: 'linkedin', query: `"${variant}" Hiring` },
+    { name: `${role} - Naukri`, platform: 'naukri', query: role },
+  ];
+};
 
 @Injectable()
 export class PreferencesService {
