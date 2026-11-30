@@ -1,0 +1,84 @@
+/*
+ * SCSS layer for reusable component styling that is awkward in utilities.
+ * Tokens live in tailwind.css; PrimeNG theming lives in core/theme/preset.ts.
+ * PrimeNG adjustments are scoped under .cp-* classes - never global overrides.
+ */
+
+@use 'sass:map';
+
+$breakpoints: (
+  md: 768px,
+  lg: 1024px,
+);
+
+@mixin up($bp) {
+  @media (min-width: map.get($breakpoints, $bp)) {
+    @content;
+  }
+}
+
+// Compact data tables used across the app
+.cp-table {
+  .p-datatable-thead > tr > th {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--cp-muted);
+    background: transparent;
+    text-transform: none;
+  }
+  .p-datatable-tbody > tr > td {
+    font-size: 13px;
+  }
+}
+
+// Skeleton shimmer for custom placeholders outside PrimeNG
+.cp-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--cp-surface-2);
+  border-radius: 6px;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+    animation: cp-shimmer 1.4s infinite;
+  }
+}
+
+@keyframes cp-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+// Page-enter transition, kept subtle
+.cp-enter {
+  animation: cp-fade-up 0.18s ease-out both;
+}
+
+@keyframes cp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cp-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cp-line-strong) transparent;
+}
+
+.cp-content {
+  padding: 20px 16px 48px;
+
+  @include up(md) {
+    padding: 28px 32px 56px;
+  }
+}

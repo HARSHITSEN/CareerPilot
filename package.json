@@ -1,0 +1,32 @@
+{
+  "name": "careerpilot-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CareerPilot AI - local-first autonomous job search and application management platform",
+  "packageManager": "npm@10.9.3",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "db:start": "node infrastructure/scripts/local-db.mjs start",
+    "db:stop": "node infrastructure/scripts/local-db.mjs stop",
+    "db:status": "node infrastructure/scripts/local-db.mjs status",
+    "db:migrate": "npm run prisma:migrate -w @careerpilot/backend",
+    "db:backup": "node infrastructure/scripts/backup-db.mjs",
+    "dev:backend": "npm run start:dev -w @careerpilot/backend",
+    "dev:frontend": "npm run start -w @careerpilot/frontend",
+    "build": "npm run build -w @careerpilot/shared-types && npm run build -w @careerpilot/backend && npm run build -w @careerpilot/frontend",
+    "test": "npm run test -w @careerpilot/backend && npm run test -w @careerpilot/frontend",
+    "test:e2e": "npm run test:e2e -w @careerpilot/backend",
+    "lint:types": "npm run typecheck -w @careerpilot/backend && npm run typecheck -w @careerpilot/frontend",
+    "health": "node infrastructure/scripts/check-health.mjs",
+    "test:browser": "node infrastructure/scripts/browser-e2e.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.12.0-beta.19"
+  }
+}

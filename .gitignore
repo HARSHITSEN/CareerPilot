@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.angular/
+*.log
+.env
+.env.local
+.env.*.local
+apps/backend/src/generated/
+infrastructure/database/data/
+infrastructure/database/backups/
+/storage
+.DS_Store
+Thumbs.db
+test-results/
+playwright-report/
+apps/backend/dist-e2e/

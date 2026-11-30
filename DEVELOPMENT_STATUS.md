@@ -1,0 +1,101 @@
+# Development status
+
+_Last updated: 2026-11-29 · Current phase: **2 - Resume & candidate profile (complete)** · Next: **Phase 3 - AI foundation (Ollama)**_
+
+## Phase overview
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Foundation: monorepo, Angular, NestJS, Tailwind, PrimeNG, DB, design system, auth, layout | ✅ Complete |
+| 2 | Resume upload & parsing, candidate profile, onboarding, job preferences, filters | ✅ Complete |
+| 3 | Ollama integration, model config, embeddings, resume intelligence, job matching | ✅ Complete |
+| 4 | Common job model, LinkedIn/Naukri/other adapters, hiring-post search strategy, de-duplication | ⏳ Next |
+| 5 | Ghost-job & scam detection, company research, salary intelligence | Planned |
+| 6 | Tailored resumes, cover letters, application engine, approval center, CRM, BullMQ | Planned |
+| 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | Planned |
+| 8 | Interview prep, mock interviews, Google Calendar | Planned |
+| 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | Planned |
+| 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+
+## Completed (Phase 3)
+
+- **Auto-fill from resume:** "Fill my profile automatically" is on by default when uploading. It copies name, phone, location, current role/company, total experience, skills, experience, education, projects and certifications from the resume (fill-empty mode keeps your own entries; overwrite mode replaces them). The profile page has an "Auto-fill from resume" menu and each resume has an "Auto-fill profile" button. Onboarding now starts with the resume.
+- **Local AI (Ollama):** REST client with timeouts; status, installed models (chat vs embedding) and per-user settings (on/off, chat and embedding model, or automatic choice of the best installed). Install guidance is shown when Ollama isn't running.
+- **Prompt-injection defence:** untrusted text goes into labelled data blocks whose delimiters can't be forged; every system prompt carries safety rules; replies must be JSON and are validated (verified by e2e tests against a fake Ollama server).
+- **Embeddings:** cached by model + SHA-256 (`EmbeddingCache` table); cosine similarity in Node.
+- **Job-description analyzer:** title, company, location, work mode, employment type, required vs nice-to-have skills (concept skills like "unit testing" are soft signals), experience range, salary (LPA / lakhs / monthly / annual INR; foreign currency kept as raw text), education level, immediate-joiner flag, responsibilities.
+- **Explainable matching engine:** six weighted factors from `JobPreference.matchWeights`. Unstated requirements are scored neutrally and marked "not stated". Missing skills never auto-reject a job. Skills evidenced in your own experience text count. Reasons and concerns are listed; responsibilities scoring is semantic when embeddings are available, keyword-based otherwise. An optional AI summary never affects the score.
+- **AI Job Matching page:** paste a job description, get the score ring, factor bars, matching/missing skills, reasons and concerns, detected requirements and the AI summary (or an honest "not generated"). Re-score one job or all; delete. Jobs are stored as real `Job` rows (source: manual import), duplicate-safe.
+- **Resume Optimizer:** 9 deterministic ATS checks; keyword coverage split into *in resume*, *safe to add* (in your verified profile) and *not in your profile*; AI suggestions when available. Tailored versions are built only from verified profile facts (job-relevant skills, bullets and projects first) and can be previewed or downloaded as .txt.
+- **Job source catalog** seeded at startup (all sources: automated apply = not allowed).
+
+## Completed (Phase 2)
+
+- **Entry redirects:** signed-out visits to `/` go to `/signup` on a fresh install (no account yet), otherwise `/login`; deep links keep `returnUrl`. `/auth/login` and `/auth/signup` are aliases. After signup, users enter the onboarding wizard, and the dashboard redirects there until it's finished or skipped.
+- **Resume upload:** PDF/DOCX only, validated by file content (magic bytes) rather than extension. 5 MB limit, explicit consent (stored in `UserConsent`), duplicate detection (SHA-256), random storage names inside a per-user folder, path-traversal guard, max 20 per user. The first upload becomes the master. Also: switch master, download, re-parse, and permanent delete (the file is removed from disk).
+- **Sandboxed extraction:** text is extracted in a separate Node process (`apps/backend/scripts/extract-text.mjs`, 256 MB heap, 20 s timeout) using `unpdf` and `mammoth`. Scanned PDFs fail with an honest message.
+- **Deterministic parser** (`resumes/parser/`): contact, headline, summary, skills (from the skills section plus a ~100-entry dictionary with aliases), dated roles with title/company/bullets, total experience (overlaps merged), education (degree/field/institution/dates/grade), projects with technologies, certifications, achievements. Missing data produces warnings; nothing is invented.
+- **Candidate profile:** structured editor (basics, salary, locations, work modes, skills, experience, education, projects, certifications), saved transactionally per section. Skills are canonicalised, de-duplicated and marked as user-verified. Dates are validated. The completeness score is explainable.
+- **Review & apply:** parsed data is merged with the saved profile (saved values kept, gaps filled, skills combined) and only saved after the user confirms.
+- **Job preferences:** titles, keywords, required skills, salary range and currency, experience range, work modes, countries/cities, employment types, industries, company sizes, minimum match score, and configurable match weights (must total 100). `GET /api/preferences/default-filters` derives the default filters from preferences and the profile.
+- **Search strategies:** create/edit/delete presets with filters and a single default. One click adds the suggested LinkedIn hiring-post strategies (`<role> AND (Hiring OR Requirements)`, immediate joiner, openings/walk-ins, senior roles, Naukri).
+- **Onboarding wizard:** About you → Resume → Review → Preferences → Done. Every step can be skipped.
+- **Isolated browser tests:** `npm run test:browser` starts a throwaway API (:3100) and web app (:4300) on the test database, so real data is never touched.
+
+## Completed (Phase 1)
+
+**Backend (NestJS 11 + Prisma 7 + PostgreSQL 17)**
+- Full normalized schema: 46 models (all 42 from the spec plus Session, PasswordResetToken, ApplicationEvent and Referral) with relations, FKs, unique constraints, indexes, timestamps, soft-delete columns, per-user cascade deletion. Initial migration `20261129150212_init`.
+- Auth: signup, login, logout, refresh (rotating, family-based reuse detection), password reset (single-use, 30 min), change password, session list/revoke. Argon2id hashing, constant-time unknown-email handling.
+- Security: httpOnly cookies (refresh scoped to `/api/auth`), double-submit CSRF guard, global auth guard (`@Public()` opt-out), rate limiting (global + strict on auth), Helmet, strict CORS, whitelist-validated DTOs (`forbidNonWhitelisted`), API bound to 127.0.0.1, AES-256-GCM helper for stored credentials, env validation that rejects placeholder secrets in production.
+- Single-user registration mode (default), multi-user-ready data model.
+- Automation control: deterministic state machine (start/pause/resume/stop/emergency stop/clear), readiness gating, optimistic concurrency, validated settings (limits, mode, thresholds, platforms, approvals).
+- Analytics dashboard endpoint computed from real rows only (demo rows excluded).
+- Health endpoints (live DB / Redis / Ollama probes), integration catalog with honest access notes.
+- Notifications, audit log (every important action), data export (no secrets), account deletion.
+- Centralized error filter, request IDs, structured request logging.
+
+**Frontend (Angular 21 zoneless + PrimeNG 21 + Tailwind 4)**
+- Design tokens (light/dark) shared by Tailwind utilities, PrimeNG preset and ECharts; no-flash theme init; layer ordering instead of global PrimeNG overrides.
+- Responsive shell: collapsible sidebar (persisted), mobile drawer, topbar with breadcrumbs, theme toggle, unread badge, account menu, skip link.
+- Pages: Login, Signup, Forgot/Reset password, Dashboard, Automation Center, Integrations, Notifications, Settings, Privacy & Security, plus labelled "planned" pages for all 22 future pages (no dead links), Not found.
+- Session restore on startup, single-flight 401 → refresh → replay, open-redirect-safe returnUrl.
+
+**Ops**
+- Embedded PostgreSQL (no Docker/admin needed), optional `docker-compose.yml` (Postgres + Redis, loopback only).
+- `start/stop/restart-project.bat`, `check-health.bat`, `backup-database.bat` (online physical backup, restore verified).
+
+## Tests (all passing on 2026-11-29)
+
+| Suite | Count | Command |
+| --- | --- | --- |
+| Backend unit (Jest) | 47 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files) | 37 | `npm run test:e2e -w @careerpilot/backend` |
+| Frontend unit (Vitest) | 39 | `npm run test -w @careerpilot/frontend` |
+| Browser E2E (Playwright, isolated stack) | 11 | `npm run test:browser` |
+
+Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
+
+Covered (Phase 1): auth flows, CSRF, refresh-token reuse, logout invalidation, password reset, single-user mode, multi-user data isolation (notifications, sessions, audit, profile, automation, analytics), automation state machine & readiness gating, settings validation, export/deletion, route coverage (no dead links), interceptor refresh logic, theme switching, mobile drawer.
+
+## Pending (by phase)
+
+See the phase table above. Not yet started: Ollama, resume versions / optimizer, job sources, BullMQ workers, Gmail/Calendar OAuth, WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
+
+## Blockers / constraints
+
+- **Node 22.19** is below Angular 22's minimum (22.22.3), so the project uses Angular 21.2 (LTS). Upgrading Node allows moving to Angular 22 + PrimeNG 22.
+- **No Docker, Redis or Ollama installed.** PostgreSQL runs embedded. Redis is required from Phase 6 (Docker Desktop, Memurai or WSL). Ollama is required from Phase 3.
+- **LinkedIn and Naukri have no public candidate APIs.** Phase 4 will implement assisted search + URL/description import, not scraping behind login.
+- npm 10 crashes resolving Vitest's optional peers in workspaces; `.npmrc` sets `legacy-peer-deps=true` (all required peers are declared explicitly).
+
+## Known issues
+
+- Resume parsing is rule-based. Unusual layouts (multi-column PDFs, tables, heavily designed templates) may only be partly extracted; the review screen shows what was missed. Local-AI-assisted parsing is planned for Phase 3.
+- Scanned (image-only) PDFs aren't supported yet (no OCR).
+- In dev mode, the first visit to each page can take a few seconds while the dev server compiles it.
+
+- Password-reset links are printed to the API console (no email delivery until Gmail in Phase 7). The UI says so explicitly.
+- The API runs in `nest start --watch` dev mode from the launcher; a compiled single-port production mode is planned for Phase 10.
+- PrimeIcons glyphs contribute a private-use character to some buttons' accessible names (cosmetic for screen readers).
+- `prisma` CLI advertises an 8.0 release candidate; intentionally staying on stable 7.10.1.
