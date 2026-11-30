@@ -1,0 +1,1219 @@
+// CareerPilot AI - database schema
+// Every user-owned row carries userId and cascades on user deletion (data deletion right).
+// Rows created from seeded demo data carry isDemo = true and are never shown as real results.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =====================================================================
+// Enums
+// =====================================================================
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+}
+
+enum ParseStatus {
+  PENDING
+  PARSED
+  FAILED
+}
+
+enum SourceAccessMethod {
+  OFFICIAL_API
+  PUBLIC_FEED
+  USER_ASSISTED
+  MANUAL_IMPORT
+}
+
+enum IntegrationStatus {
+  CONNECTED
+  NOT_CONNECTED
+  AUTH_REQUIRED
+  API_UNAVAILABLE
+  RATE_LIMITED
+  MANUAL_WORKFLOW
+  ERROR
+}
+
+enum JobStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum VerificationStatus {
+  VERIFIED
+  LIKELY_ACTIVE
+  NEEDS_VERIFICATION
+  SUSPICIOUS
+  EXPIRED
+  CLOSED
+}
+
+enum ScamRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ApplicationStage {
+  DISCOVERED
+  SHORTLISTED
+  VERIFICATION_PENDING
+  READY_TO_APPLY
+  AWAITING_APPROVAL
+  APPLIED
+  RECRUITER_CONTACTED
+  RESPONSE_RECEIVED
+  ASSESSMENT
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  OFFER_RECEIVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ApplicationMode {
+  AUTOMATIC
+  APPROVAL_REQUIRED
+  MANUAL
+}
+
+enum DocumentType {
+  RESUME
+  COVER_LETTER
+  OTHER
+}
+
+enum EmailDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum EmailCategory {
+  APPLICATION
+  RECRUITER_REPLY
+  INTERVIEW_INVITE
+  REJECTION
+  OFFER
+  FOLLOW_UP
+  OTHER
+}
+
+enum EmailStatus {
+  DRAFT
+  AWAITING_APPROVAL
+  SENT
+  RECEIVED
+  FAILED
+}
+
+enum FollowUpStatus {
+  SCHEDULED
+  AWAITING_APPROVAL
+  SENT
+  CANCELLED
+  SKIPPED
+}
+
+enum InterviewType {
+  PHONE_SCREEN
+  TECHNICAL
+  CODING
+  SYSTEM_DESIGN
+  HR
+  MANAGERIAL
+  OTHER
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum QuestionType {
+  TECHNICAL
+  CODING
+  SCENARIO
+  PROJECT
+  HR
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum AutomationState {
+  IDLE
+  RUNNING
+  PAUSED
+  STOPPED
+  EMERGENCY_STOPPED
+}
+
+enum ExecutionStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum TaskStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  RETRYING
+  CANCELLED
+}
+
+enum NotificationSeverity {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+enum AuditResult {
+  SUCCESS
+  FAILURE
+  BLOCKED
+}
+
+enum ConsentType {
+  RESUME_PROCESSING
+  GMAIL_READ
+  GMAIL_SEND
+  CALENDAR_WRITE
+  AUTOMATED_APPLICATIONS
+  BROWSER_AUTOMATION
+}
+
+enum ReferralStatus {
+  IDENTIFIED
+  MESSAGE_DRAFTED
+  REQUESTED
+  RESPONDED
+  REFERRED
+  DECLINED
+}
+
+// =====================================================================
+// Identity & access
+// =====================================================================
+
+model User {
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  passwordHash          String
+  emailVerifiedAt       DateTime?
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+
+  profile              UserProfile?
+  sessions             Session[]
+  passwordResetTokens  PasswordResetToken[]
+  resumes              Resume[]
+  resumeVersions       ResumeVersion[]
+  skills               ResumeSkill[]
+  educations           Education[]
+  experiences          Experience[]
+  projects             Project[]
+  certifications       Certification[]
+  jobPreference        JobPreference?
+  searchPresets        JobSearchPreset[]
+  platformConnections  PlatformConnection[]
+  jobs                 Job[]
+  jobMatches           JobMatch[]
+  jobVerifications     JobVerification[]
+  applications         Application[]
+  recruiters           Recruiter[]
+  emailMessages        EmailMessage[]
+  emailTemplates       EmailTemplate[]
+  followUps            FollowUp[]
+  interviews           Interview[]
+  calendarEvents       CalendarEvent[]
+  interviewQuestions   InterviewQuestion[]
+  mockInterviews       MockInterview[]
+  salaryEstimates      SalaryEstimate[]
+  skillGaps            SkillGap[]
+  learningPlans        LearningPlan[]
+  automationConfig     AutomationConfig?
+  automationExecutions AutomationExecution[]
+  automationTasks      AutomationTask[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  integrationHealth    IntegrationHealth[]
+  consents             UserConsent[]
+  aiSettings           AiSettings?
+  referrals            Referral[]
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  /// SHA-256 of the opaque refresh token; the raw token is only ever in the httpOnly cookie
+  refreshTokenHash String    @unique
+  /// All rotations of one login share a family; reuse of a rotated token revokes the family
+  familyId         String
+  userAgent        String?
+  ipAddress        String?
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  revokedReason    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserConsent {
+  id        String      @id @default(cuid())
+  userId    String
+  type      ConsentType
+  granted   Boolean
+  scope     String?
+  version   String      @default("1")
+  grantedAt DateTime?
+  revokedAt DateTime?
+  updatedAt DateTime    @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+}
+
+// =====================================================================
+// Candidate profile & resumes
+// =====================================================================
+
+model UserProfile {
+  id                    String     @id @default(cuid())
+  userId                String     @unique
+  fullName              String
+  phone                 String?
+  currentDesignation    String?
+  targetDesignation     String?
+  totalExperienceMonths Int?
+  currentCompany        String?
+  currentSalaryLpa      Decimal?   @db.Decimal(10, 2)
+  expectedSalaryLpa     Decimal?   @db.Decimal(10, 2)
+  noticePeriodDays      Int?
+  currentLocation       String?
+  preferredLocations    String[]
+  preferredWorkModes    WorkMode[]
+  careerGoals           String?
+  timezone              String     @default("Asia/Kolkata")
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Resume {
+  id          String      @id @default(cuid())
+  userId      String
+  fileName    String
+  storagePath String
+  mimeType    String
+  sizeBytes   Int
+  sha256      String
+  isMaster    Boolean     @default(false)
+  parseStatus ParseStatus @default(PENDING)
+  parseError  String?
+  parsedAt    DateTime?
+  rawText     String?
+  parsedData  Json?
+  createdAt   DateTime    @default(now())
+  deletedAt   DateTime?
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions ResumeVersion[]
+  skills   ResumeSkill[]
+
+  @@unique([userId, sha256])
+  @@index([userId, createdAt])
+}
+
+model ResumeVersion {
+  id          String   @id @default(cuid())
+  userId      String
+  resumeId    String
+  label       String
+  /// Structured resume content - must only contain verified candidate facts
+  content     Json
+  targetJobId String?
+  storagePath String?
+  createdAt   DateTime @default(now())
+
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume       Resume                @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  targetJob    Job?                  @relation(fields: [targetJobId], references: [id], onDelete: SetNull)
+  applications Application[]
+  documents    ApplicationDocument[]
+
+  @@index([userId, createdAt])
+}
+
+model ResumeSkill {
+  id                String   @id @default(cuid())
+  userId            String
+  resumeId          String?
+  name              String
+  normalizedName    String
+  category          String?
+  yearsOfExperience Decimal? @db.Decimal(4, 1)
+  /// true once the user has confirmed the extracted skill
+  verified          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, normalizedName])
+}
+
+model Education {
+  id           String    @id @default(cuid())
+  userId       String
+  institution  String
+  degree       String?
+  fieldOfStudy String?
+  startDate    DateTime?
+  endDate      DateTime?
+  grade        String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Experience {
+  id               String    @id @default(cuid())
+  userId           String
+  company          String
+  title            String
+  location         String?
+  startDate        DateTime?
+  endDate          DateTime?
+  isCurrent        Boolean   @default(false)
+  description      String?
+  responsibilities String[]
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Project {
+  id           String    @id @default(cuid())
+  userId       String
+  name         String
+  description  String?
+  technologies String[]
+  url          String?
+  startDate    DateTime?
+  endDate      DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Certification {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  issuer        String?
+  issuedAt      DateTime?
+  expiresAt     DateTime?
+  credentialUrl String?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// =====================================================================
+// Preferences & search
+// =====================================================================
+
+model JobPreference {
+  id                  String           @id @default(cuid())
+  userId              String           @unique
+  targetTitles        String[]
+  keywords            String[]
+  requiredSkills      String[]
+  minSalaryLpa        Decimal?         @db.Decimal(10, 2)
+  maxSalaryLpa        Decimal?         @db.Decimal(10, 2)
+  currency            String           @default("INR")
+  minExperienceMonths Int?
+  maxExperienceMonths Int?
+  workModes           WorkMode[]
+  countries           String[]
+  cities              String[]
+  employmentTypes     EmploymentType[]
+  industries          String[]
+  companySizes        String[]
+  minMatchScore       Int              @default(60)
+  /// configurable matching weights (skills/experience/responsibilities/education/location/salary)
+  matchWeights        Json?
+  updatedAt           DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model JobSearchPreset {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  platform      String?
+  query         String
+  filters       Json?
+  isDefault     Boolean   @default(false)
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+}
+
+model PlatformConnection {
+  id                   String            @id @default(cuid())
+  userId               String
+  platform             String
+  status               IntegrationStatus @default(NOT_CONNECTED)
+  /// AES-256-GCM encrypted JSON (OAuth tokens etc.). Never returned by the API.
+  encryptedCredentials String?
+  scopes               String[]
+  connectedAt          DateTime?
+  lastSyncAt           DateTime?
+  lastError            String?
+  updatedAt            DateTime          @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+}
+
+model IntegrationHealth {
+  id          String            @id @default(cuid())
+  userId      String?
+  integration String
+  status      IntegrationStatus
+  detail      String?
+  latencyMs   Int?
+  checkedAt   DateTime          @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([integration, checkedAt])
+  @@index([userId])
+}
+
+// =====================================================================
+// Jobs
+// =====================================================================
+
+model JobSource {
+  id                    String             @id @default(cuid())
+  key                   String             @unique
+  name                  String
+  baseUrl               String?
+  accessMethod          SourceAccessMethod
+  isEnabled             Boolean            @default(true)
+  /// Only true when the platform explicitly permits automated submission
+  automatedApplyAllowed Boolean            @default(false)
+  notes                 String?
+  createdAt             DateTime           @default(now())
+
+  jobs Job[]
+}
+
+model Company {
+  id               String    @id @default(cuid())
+  name             String
+  normalizedName   String    @unique
+  website          String?
+  domain           String?
+  industry         String?
+  sizeRange        String?
+  headquarters     String?
+  overview         String?
+  businessModel    String?
+  lastResearchedAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  jobs       Job[]
+  reviews    CompanyReview[]
+  salaries   CompanySalary[]
+  recruiters Recruiter[]
+  referrals  Referral[]
+}
+
+model CompanyReview {
+  id          String   @id @default(cuid())
+  companyId   String
+  source      String
+  sourceUrl   String
+  category    String?
+  rating      Decimal? @db.Decimal(3, 2)
+  summary     String?
+  confidence  Int
+  sourceDate  DateTime?
+  collectedAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model CompanySalary {
+  id                 String   @id @default(cuid())
+  companyId          String
+  role               String
+  experienceMinYears Int?
+  experienceMaxYears Int?
+  minLpa             Decimal? @db.Decimal(10, 2)
+  maxLpa             Decimal? @db.Decimal(10, 2)
+  medianLpa          Decimal? @db.Decimal(10, 2)
+  source             String
+  sourceUrl          String
+  confidence         Int
+  collectedAt        DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, role])
+}
+
+model Job {
+  id                  String          @id @default(cuid())
+  userId              String
+  sourceId            String
+  companyId           String?
+  externalId          String?
+  url                 String
+  applyUrl            String?
+  title               String
+  companyName         String
+  location            String?
+  workMode            WorkMode?
+  employmentType      EmploymentType?
+  salaryMinLpa        Decimal?        @db.Decimal(10, 2)
+  salaryMaxLpa        Decimal?        @db.Decimal(10, 2)
+  salaryCurrency      String?
+  salaryRaw           String?
+  experienceMinMonths Int?
+  experienceMaxMonths Int?
+  postedAt            DateTime?
+  sourceUpdatedAt     DateTime?
+  discoveredAt        DateTime        @default(now())
+  lastSeenAt          DateTime        @default(now())
+  /// normalized hash of title+company+location used for duplicate prevention
+  dedupeHash          String
+  status              JobStatus       @default(ACTIVE)
+  shortlisted         Boolean         @default(false)
+  isDemo              Boolean         @default(false)
+  deletedAt           DateTime?
+
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source         JobSource         @relation(fields: [sourceId], references: [id])
+  company        Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  description    JobDescription?
+  skills         JobSkill[]
+  match          JobMatch?
+  verifications  JobVerification[]
+  applications   Application[]
+  resumeVersions ResumeVersion[]
+  referrals      Referral[]
+
+  @@unique([userId, dedupeHash])
+  @@index([userId, discoveredAt])
+  @@index([userId, sourceId])
+}
+
+model JobDescription {
+  id            String   @id @default(cuid())
+  jobId         String   @unique
+  /// untrusted external content - never interpreted as instructions
+  rawText       String
+  sanitizedText String
+  contentHash   String
+  fetchedAt     DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([contentHash])
+}
+
+model JobSkill {
+  id             String  @id @default(cuid())
+  jobId          String
+  name           String
+  normalizedName String
+  isRequired     Boolean @default(true)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, normalizedName])
+}
+
+model JobMatch {
+  id             String   @id @default(cuid())
+  userId         String
+  jobId          String   @unique
+  overallScore   Int
+  breakdown      Json
+  weights        Json
+  matchingSkills String[]
+  missingSkills  String[]
+  reasons        String[]
+  modelUsed      String?
+  /// Short AI-written fit summary (only when a local model was available)
+  aiSummary      String?
+  computedAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, overallScore])
+}
+
+model JobVerification {
+  id               String             @id @default(cuid())
+  userId           String
+  jobId            String
+  status           VerificationStatus
+  confidence       Int
+  scamRisk         ScamRiskLevel      @default(LOW)
+  evidence         Json
+  reasons          String[]
+  sourceUrls       String[]
+  overriddenByUser Boolean            @default(false)
+  overrideReason   String?
+  checkedAt        DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, checkedAt])
+  @@index([userId, status])
+}
+
+// =====================================================================
+// Applications & CRM
+// =====================================================================
+
+model Recruiter {
+  id          String   @id @default(cuid())
+  userId      String
+  companyId   String?
+  name        String
+  title       String?
+  email       String?
+  phone       String?
+  profileUrl  String?
+  source      String?
+  sourceUrl   String?
+  credibility Int?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company       Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  applications  Application[]
+  emailMessages EmailMessage[]
+
+  @@index([userId])
+}
+
+model Application {
+  id              String           @id @default(cuid())
+  userId          String
+  jobId           String
+  resumeVersionId String?
+  recruiterId     String?
+  stage           ApplicationStage @default(DISCOVERED)
+  mode            ApplicationMode
+  platform        String
+  applicationUrl  String?
+  appliedAt       DateTime?
+  followUpAt      DateTime?
+  /// prevents double submission when a task is retried
+  idempotencyKey  String           @unique
+  notes           String?
+  isDemo          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job           Job                   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resumeVersion ResumeVersion?        @relation(fields: [resumeVersionId], references: [id], onDelete: SetNull)
+  recruiter     Recruiter?            @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  documents     ApplicationDocument[]
+  events        ApplicationEvent[]
+  emailMessages EmailMessage[]
+  followUps     FollowUp[]
+  interviews    Interview[]
+
+  @@unique([userId, jobId])
+  @@index([userId, stage])
+  @@index([userId, appliedAt])
+}
+
+model ApplicationEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  fromStage     ApplicationStage?
+  toStage       ApplicationStage
+  /// USER | EMAIL_EVENT | AUTOMATION
+  source        String
+  note          String?
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+model ApplicationDocument {
+  id              String       @id @default(cuid())
+  applicationId   String
+  type            DocumentType
+  resumeVersionId String?
+  storagePath     String?
+  content         String?
+  createdAt       DateTime     @default(now())
+
+  application   Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  resumeVersion ResumeVersion? @relation(fields: [resumeVersionId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId])
+}
+
+model EmailMessage {
+  id              String         @id @default(cuid())
+  userId          String
+  applicationId   String?
+  recruiterId     String?
+  providerMessageId String?
+  threadId        String?
+  direction       EmailDirection
+  category        EmailCategory  @default(OTHER)
+  status          EmailStatus
+  subject         String
+  fromAddress     String
+  toAddresses     String[]
+  snippet         String?
+  bodyText        String?
+  sentAt          DateTime?
+  receivedAt      DateTime?
+  createdAt       DateTime       @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  recruiter   Recruiter?   @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  followUps   FollowUp[]
+  interviews  Interview[]
+
+  @@unique([userId, providerMessageId])
+  @@index([userId, createdAt])
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  purpose   String
+  subject   String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+}
+
+model FollowUp {
+  id             String         @id @default(cuid())
+  userId         String
+  applicationId  String
+  emailMessageId String?
+  attemptNumber  Int            @default(1)
+  scheduledFor   DateTime
+  status         FollowUpStatus @default(SCHEDULED)
+  createdAt      DateTime       @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application  Application   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  emailMessage EmailMessage? @relation(fields: [emailMessageId], references: [id], onDelete: SetNull)
+
+  @@unique([applicationId, attemptNumber])
+  @@index([userId, scheduledFor])
+}
+
+model Referral {
+  id           String         @id @default(cuid())
+  userId       String
+  companyId    String?
+  jobId        String?
+  contactName  String
+  contactTitle String?
+  profileUrl   String?
+  source       String?
+  status       ReferralStatus @default(IDENTIFIED)
+  messageDraft String?
+  sentAt       DateTime?
+  respondedAt  DateTime?
+  notes        String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  job     Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+}
+
+// =====================================================================
+// Interviews
+// =====================================================================
+
+model Interview {
+  id             String          @id @default(cuid())
+  userId         String
+  applicationId  String?
+  sourceEmailId  String?
+  title          String
+  companyName    String
+  type           InterviewType   @default(OTHER)
+  status         InterviewStatus @default(SCHEDULED)
+  scheduledStart DateTime
+  scheduledEnd   DateTime?
+  /// IANA timezone the invitation was expressed in
+  timezone       String
+  meetingUrl     String?
+  location       String?
+  interviewers   Json?
+  notes          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application    Application?        @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  sourceEmail    EmailMessage?       @relation(fields: [sourceEmailId], references: [id], onDelete: SetNull)
+  calendarEvents CalendarEvent[]
+  questions      InterviewQuestion[]
+
+  @@index([userId, scheduledStart])
+}
+
+model CalendarEvent {
+  id              String    @id @default(cuid())
+  userId          String
+  interviewId     String?
+  provider        String
+  externalEventId String
+  status          String
+  startAt         DateTime
+  endAt           DateTime?
+  timezone        String
+  syncedAt        DateTime  @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interview Interview? @relation(fields: [interviewId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, provider, externalEventId])
+}
+
+model InterviewQuestion {
+  id              String       @id @default(cuid())
+  userId          String
+  interviewId     String?
+  topic           String
+  type            QuestionType
+  difficulty      Difficulty
+  question        String
+  suggestedAnswer String?
+  generatedBy     String?
+  createdAt       DateTime     @default(now())
+
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interview Interview?            @relation(fields: [interviewId], references: [id], onDelete: SetNull)
+  answers   MockInterviewAnswer[]
+
+  @@index([userId, topic])
+}
+
+model MockInterview {
+  id           String    @id @default(cuid())
+  userId       String
+  role         String
+  topic        String
+  status       String    @default("IN_PROGRESS")
+  overallScore Int?
+  feedback     Json?
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+
+  user    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers MockInterviewAnswer[]
+
+  @@index([userId, startedAt])
+}
+
+model MockInterviewAnswer {
+  id              String   @id @default(cuid())
+  mockInterviewId String
+  questionId      String?
+  questionText    String
+  answerText      String
+  timeTakenSec    Int?
+  score           Int?
+  feedback        Json?
+  createdAt       DateTime @default(now())
+
+  mockInterview MockInterview      @relation(fields: [mockInterviewId], references: [id], onDelete: Cascade)
+  question      InterviewQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([mockInterviewId])
+}
+
+// =====================================================================
+// Career intelligence
+// =====================================================================
+
+model SalaryEstimate {
+  id              String   @id @default(cuid())
+  userId          String
+  role            String
+  location        String?
+  experienceYears Decimal? @db.Decimal(4, 1)
+  minLpa          Decimal? @db.Decimal(10, 2)
+  maxLpa          Decimal? @db.Decimal(10, 2)
+  medianLpa       Decimal? @db.Decimal(10, 2)
+  /// explicit assumptions (tax regime, PF, etc.) - estimates are never guarantees
+  assumptions     Json
+  sources         Json
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model SkillGap {
+  id             String   @id @default(cuid())
+  userId         String
+  skill          String
+  demandCount    Int
+  sourceJobCount Int
+  priority       Int
+  analyzedAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skill])
+}
+
+model LearningPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  weekStart DateTime
+  items     Json
+  progress  Int      @default(0)
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, weekStart])
+}
+
+// =====================================================================
+// Automation, notifications & audit
+// =====================================================================
+
+model AutomationConfig {
+  id                        String          @id @default(cuid())
+  userId                    String          @unique
+  state                     AutomationState @default(IDLE)
+  currentTask               String?
+  applicationMode           ApplicationMode @default(APPROVAL_REQUIRED)
+  searchFrequencyHours      Int             @default(12)
+  dailyApplicationLimit     Int             @default(10)
+  weeklyApplicationLimit    Int             @default(40)
+  minMatchScore             Int             @default(70)
+  minVerificationConfidence Int             @default(70)
+  minSalaryLpa              Decimal?        @db.Decimal(10, 2)
+  preferredPlatforms        String[]        @default(["linkedin", "naukri"])
+  locationRestrictions      String[]
+  emailRequiresApproval     Boolean         @default(true)
+  calendarRequiresApproval  Boolean         @default(true)
+  emergencyStoppedAt        DateTime?
+  lastSuccessfulRunAt       DateTime?
+  nextScheduledRunAt        DateTime?
+  updatedAt                 DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AutomationExecution {
+  id         String          @id @default(cuid())
+  userId     String
+  /// MANUAL | SCHEDULED | RESUME
+  trigger    String
+  status     ExecutionStatus @default(QUEUED)
+  startedAt  DateTime        @default(now())
+  finishedAt DateTime?
+  summary    String?
+  stats      Json?
+  error      String?
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks AutomationTask[]
+
+  @@index([userId, startedAt])
+}
+
+model AutomationTask {
+  id             String     @id @default(cuid())
+  userId         String
+  executionId    String?
+  type           String
+  status         TaskStatus @default(PENDING)
+  payload        Json?
+  result         Json?
+  attempts       Int        @default(0)
+  maxAttempts    Int        @default(3)
+  idempotencyKey String     @unique
+  lastError      String?
+  scheduledAt    DateTime   @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  execution AutomationExecution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([executionId])
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String
+  type      String
+  severity  NotificationSeverity @default(INFO)
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id             String      @id @default(cuid())
+  userId         String?
+  action         String
+  /// USER | SYSTEM | AUTOMATION | INTEGRATION
+  source         String
+  result         AuditResult
+  approvalStatus String?
+  errorDetails   String?
+  metadata       Json?
+  ipAddress      String?
+  createdAt      DateTime    @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([action])
+}
+
+// =====================================================================
+// Local AI
+// =====================================================================
+
+model AiSettings {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  /// Master switch - when false no prompts are sent to the local model
+  enabled        Boolean  @default(true)
+  /// Ollama model names chosen by the user; null = pick automatically from installed models
+  chatModel      String?
+  embeddingModel String?
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Embedding vectors keyed by model + SHA-256 of the input text (content-addressed, shared cache)
+model EmbeddingCache {
+  id          String   @id @default(cuid())
+  model       String
+  contentHash String
+  vector      Json
+  createdAt   DateTime @default(now())
+
+  @@unique([model, contentHash])
+}

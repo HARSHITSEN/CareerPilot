@@ -1,0 +1,523 @@
+/**
+ * API contract shared by frontend and backend.
+ * Keep this package free of runtime dependencies.
+ */
+
+// ---------- Auth ----------
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  emailVerified: boolean;
+  onboardingCompleted: boolean;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+}
+
+export interface SessionInfo {
+  id: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+  current: boolean;
+}
+
+export interface RegistrationInfo {
+  mode: 'single-user' | 'open';
+  signupAllowed: boolean;
+}
+
+// ---------- Health ----------
+export type ServiceState = 'up' | 'down' | 'not_configured';
+
+export interface ServiceHealth {
+  name: string;
+  state: ServiceState;
+  detail: string;
+  latencyMs?: number;
+}
+
+export interface HealthReport {
+  status: 'ok' | 'degraded';
+  timestamp: string;
+  uptimeSeconds: number;
+  services: ServiceHealth[];
+}
+
+// ---------- Integrations ----------
+export type IntegrationStatus =
+  | 'CONNECTED'
+  | 'NOT_CONNECTED'
+  | 'AUTH_REQUIRED'
+  | 'API_UNAVAILABLE'
+  | 'RATE_LIMITED'
+  | 'MANUAL_WORKFLOW'
+  | 'ERROR';
+
+export type IntegrationCategory = 'job_platform' | 'communication' | 'calendar' | 'ai' | 'infrastructure';
+
+export interface IntegrationInfo {
+  key: string;
+  name: string;
+  category: IntegrationCategory;
+  status: IntegrationStatus;
+  description: string;
+  /** Honest note on what is / is not possible with this integration. */
+  accessNote: string;
+  availableFromPhase: number;
+  lastCheckedAt: string | null;
+}
+
+// ---------- Automation ----------
+export type AutomationState = 'IDLE' | 'RUNNING' | 'PAUSED' | 'STOPPED' | 'EMERGENCY_STOPPED';
+export type ApplicationMode = 'AUTOMATIC' | 'APPROVAL_REQUIRED' | 'MANUAL';
+
+export interface AutomationSettings {
+  applicationMode: ApplicationMode;
+  searchFrequencyHours: number;
+  dailyApplicationLimit: number;
+  weeklyApplicationLimit: number;
+  minMatchScore: number;
+  minVerificationConfidence: number;
+  minSalaryLpa: number | null;
+  preferredPlatforms: string[];
+  locationRestrictions: string[];
+  emailRequiresApproval: boolean;
+  calendarRequiresApproval: boolean;
+}
+
+export interface ReadinessCheck {
+  key: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface AutomationStatus {
+  state: AutomationState;
+  currentTask: string | null;
+  lastSuccessfulRunAt: string | null;
+  nextScheduledRunAt: string | null;
+  emergencyStoppedAt: string | null;
+  canStart: boolean;
+  readiness: ReadinessCheck[];
+  counters: {
+    jobsDiscovered: number;
+    jobsVerified: number;
+    jobsShortlisted: number;
+    applicationsSubmitted: number;
+    pendingApprovals: number;
+    failedTasks: number;
+    integrationErrors: number;
+  };
+  settings: AutomationSettings;
+}
+
+export interface AutomationExecutionInfo {
+  id: string;
+  trigger: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  summary: string | null;
+}
+
+// ---------- Analytics ----------
+export interface DashboardMetrics {
+  jobsDiscovered: number;
+  verifiedJobs: number;
+  matchingJobs: number;
+  applicationsSubmitted: number;
+  awaitingApproval: number;
+  recruiterResponses: number;
+  interviewsScheduled: number;
+  offersReceived: number;
+  rejected: number;
+  suspiciousBlocked: number;
+}
+
+export interface WeeklyPoint {
+  weekStart: string;
+  value: number;
+}
+
+export interface DashboardSummary {
+  metrics: DashboardMetrics;
+  applicationsPerWeek: WeeklyPoint[];
+  matchDistribution: { bucket: string; count: number }[];
+  platformPerformance: { platform: string; applications: number; responses: number }[];
+  pipeline: { stage: string; count: number }[];
+  hasAnyData: boolean;
+  generatedAt: string;
+}
+
+// ---------- Notifications ----------
+export type NotificationSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR';
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  severity: NotificationSeverity;
+  title: string;
+  body: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+// ---------- Audit ----------
+export interface AuditLogItem {
+  id: string;
+  action: string;
+  source: string;
+  result: 'SUCCESS' | 'FAILURE' | 'BLOCKED';
+  approvalStatus: string | null;
+  errorDetails: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+// ---------- Profile ----------
+export type WorkMode = 'REMOTE' | 'HYBRID' | 'ONSITE';
+export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP' | 'FREELANCE';
+
+export interface UserProfileInfo {
+  fullName: string;
+  phone: string | null;
+  currentDesignation: string | null;
+  targetDesignation: string | null;
+  totalExperienceMonths: number | null;
+  currentCompany: string | null;
+  currentLocation: string | null;
+  noticePeriodDays: number | null;
+  timezone: string;
+  currentSalaryLpa: number | null;
+  expectedSalaryLpa: number | null;
+  preferredLocations: string[];
+  preferredWorkModes: WorkMode[];
+  careerGoals: string | null;
+}
+
+/** Month precision dates are exchanged as 'YYYY-MM'. */
+export interface ExperienceItem {
+  company: string;
+  title: string;
+  location: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  isCurrent: boolean;
+  description: string | null;
+  responsibilities: string[];
+}
+
+export interface EducationItem {
+  institution: string;
+  degree: string | null;
+  fieldOfStudy: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  grade: string | null;
+}
+
+export interface ProjectItem {
+  name: string;
+  description: string | null;
+  technologies: string[];
+  url: string | null;
+}
+
+export interface CertificationItem {
+  name: string;
+  issuer: string | null;
+  issuedAt: string | null;
+  credentialUrl: string | null;
+}
+
+export interface SkillItem {
+  name: string;
+  category: string | null;
+  yearsOfExperience: number | null;
+  verified: boolean;
+}
+
+export interface CandidateProfile {
+  profile: UserProfileInfo;
+  skills: SkillItem[];
+  experiences: ExperienceItem[];
+  educations: EducationItem[];
+  projects: ProjectItem[];
+  certifications: CertificationItem[];
+  onboardingCompleted: boolean;
+  completeness: { score: number; missing: string[] };
+}
+
+/** Body for saving the candidate profile. Omitted sections are left unchanged. */
+export interface CandidateProfileUpdate {
+  profile?: Partial<UserProfileInfo>;
+  skills?: { name: string; category?: string | null; yearsOfExperience?: number | null }[];
+  experiences?: ExperienceItem[];
+  educations?: EducationItem[];
+  projects?: ProjectItem[];
+  certifications?: CertificationItem[];
+  /** Resume the data was reviewed from (for provenance). */
+  sourceResumeId?: string;
+}
+
+// ---------- Resumes ----------
+export type ParseStatus = 'PENDING' | 'PARSED' | 'FAILED';
+
+export interface ResumeInfo {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  isMaster: boolean;
+  parseStatus: ParseStatus;
+  parseError: string | null;
+  parsedAt: string | null;
+  createdAt: string;
+}
+
+/** Everything here was found in the document text - nothing is inferred or invented. */
+export interface ParsedResume {
+  contact: { name: string | null; email: string | null; phone: string | null; location: string | null; links: string[] };
+  headline: string | null;
+  summary: string | null;
+  skills: string[];
+  experiences: ExperienceItem[];
+  educations: EducationItem[];
+  projects: ProjectItem[];
+  certifications: CertificationItem[];
+  achievements: string[];
+  totalExperienceMonths: number | null;
+  sectionsFound: string[];
+  warnings: string[];
+}
+
+export interface ResumeDetail extends ResumeInfo {
+  parsed: ParsedResume | null;
+  textPreview: string | null;
+  /** True when the upload also filled the candidate profile automatically. */
+  autofilled?: boolean;
+}
+
+export type AutofillMode = 'fill-empty' | 'overwrite';
+
+// ---------- Preferences & search ----------
+export interface MatchWeights {
+  skills: number;
+  experience: number;
+  responsibilities: number;
+  education: number;
+  location: number;
+  salary: number;
+}
+
+export const DEFAULT_MATCH_WEIGHTS: MatchWeights = { skills: 35, experience: 25, responsibilities: 15, education: 10, location: 10, salary: 5 };
+
+export interface JobPreferencesInfo {
+  targetTitles: string[];
+  keywords: string[];
+  requiredSkills: string[];
+  minSalaryLpa: number | null;
+  maxSalaryLpa: number | null;
+  currency: string;
+  minExperienceMonths: number | null;
+  maxExperienceMonths: number | null;
+  workModes: WorkMode[];
+  countries: string[];
+  cities: string[];
+  employmentTypes: EmploymentType[];
+  industries: string[];
+  companySizes: string[];
+  minMatchScore: number;
+  matchWeights: MatchWeights;
+}
+
+/** Filter model shared by job discovery (Phase 4), presets and defaults. */
+export interface JobFilters {
+  keywords: string[];
+  titles: string[];
+  skills: string[];
+  minSalaryLpa: number | null;
+  maxSalaryLpa: number | null;
+  currency: string;
+  minExperienceMonths: number | null;
+  maxExperienceMonths: number | null;
+  fresher: boolean;
+  workModes: WorkMode[];
+  countries: string[];
+  cities: string[];
+  remoteOnly: boolean;
+  employmentTypes: EmploymentType[];
+  industries: string[];
+  companySizes: string[];
+  postedWithinDays: number | null;
+  minMatchScore: number | null;
+  minCompanyRating: number | null;
+  noticePeriodDays: number | null;
+  applicationMethods: string[];
+}
+
+export interface SearchPresetInfo {
+  id: string;
+  name: string;
+  platform: string | null;
+  query: string;
+  filters: Partial<JobFilters>;
+  isDefault: boolean;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  createdAt: string;
+}
+
+// ---------- Common ----------
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ApiError {
+  statusCode: number;
+  error: string;
+  message: string | string[];
+  path: string;
+  timestamp: string;
+  requestId?: string;
+}
+
+// ---------- Local AI (Phase 3) ----------
+export interface AiModelInfo {
+  name: string;
+  sizeBytes: number | null;
+  family: string | null;
+  /** Heuristic: embedding-only models can't chat */
+  kind: 'chat' | 'embedding';
+}
+
+export interface AiStatus {
+  reachable: boolean;
+  baseUrl: string;
+  detail: string;
+  models: AiModelInfo[];
+  settings: { enabled: boolean; chatModel: string | null; embeddingModel: string | null };
+  /** Models actually used after applying settings + automatic choice; null = unavailable */
+  effective: { chatModel: string | null; embeddingModel: string | null };
+}
+
+// ---------- Job matching (Phase 3) ----------
+export type MatchFactor = 'skills' | 'experience' | 'responsibilities' | 'education' | 'location' | 'salary';
+
+export interface MatchFactorResult {
+  factor: MatchFactor;
+  label: string;
+  weight: number;
+  /** 0-100 for this factor */
+  score: number;
+  /** false when the job didn't state the requirement (factor scored neutrally) */
+  known: boolean;
+  detail: string;
+}
+
+export interface JobRequirements {
+  title: string;
+  company: string | null;
+  location: string | null;
+  workMode: WorkMode | null;
+  employmentType: EmploymentType | null;
+  requiredSkills: string[];
+  niceToHaveSkills: string[];
+  experienceMinMonths: number | null;
+  experienceMaxMonths: number | null;
+  salaryMinLpa: number | null;
+  salaryMaxLpa: number | null;
+  salaryRaw: string | null;
+  education: 'none' | 'bachelor' | 'master' | 'phd' | null;
+  immediateJoiner: boolean;
+  responsibilities: string[];
+}
+
+export interface JobMatchResult {
+  jobId: string;
+  title: string;
+  companyName: string;
+  location: string | null;
+  url: string | null;
+  source: string;
+  overallScore: number;
+  factors: MatchFactorResult[];
+  matchingSkills: string[];
+  missingSkills: string[];
+  /** Skills in the job that the user has in their profile but not in their master resume text */
+  reasons: string[];
+  concerns: string[];
+  requirements: JobRequirements;
+  method: 'deterministic' | 'deterministic+embeddings';
+  aiSummary: string | null;
+  modelUsed: string | null;
+  computedAt: string;
+}
+
+export interface AnalyzeJobRequest {
+  description: string;
+  title?: string;
+  company?: string;
+  location?: string;
+  url?: string;
+}
+
+// ---------- Resume optimizer (Phase 3) ----------
+export type CheckStatus = 'pass' | 'warn' | 'fail';
+
+export interface AtsCheck {
+  key: string;
+  label: string;
+  status: CheckStatus;
+  detail: string;
+}
+
+export interface OptimizerReport {
+  resumeId: string;
+  resumeName: string;
+  jobId: string | null;
+  jobTitle: string | null;
+  atsScore: number;
+  checks: AtsCheck[];
+  keywordCoverage: number | null;
+  keywordsPresent: string[];
+  /** In the job and in your verified profile, but missing from the resume text - safe to add */
+  keywordsToAdd: string[];
+  /** In the job but not in your profile - only add if you genuinely have them */
+  keywordsMissing: string[];
+  suggestions: string[];
+  aiSuggestions: string[] | null;
+  generatedAt: string;
+}
+
+export interface ResumeVersionContent {
+  headline: string | null;
+  summary: string;
+  contact: { name: string; email: string | null; phone: string | null; location: string | null };
+  skills: string[];
+  experiences: ExperienceItem[];
+  educations: EducationItem[];
+  projects: ProjectItem[];
+  certifications: CertificationItem[];
+}
+
+export interface ResumeVersionInfo {
+  id: string;
+  label: string;
+  resumeId: string;
+  targetJobId: string | null;
+  targetJobTitle: string | null;
+  createdAt: string;
+  content: ResumeVersionContent;
+}

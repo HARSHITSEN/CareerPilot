@@ -1,0 +1,149 @@
+/*
+ * Tailwind v4 entry. Layer order keeps PrimeNG component styles above Tailwind's
+ * base reset but below utilities, so utilities can adjust PrimeNG components
+ * locally without global overrides.
+ */
+@layer theme, base, primeng, components, utilities;
+
+@import "tailwindcss";
+@import "tailwindcss-primeui";
+@import "@fontsource-variable/inter";
+@import "primeicons/primeicons.css";
+
+@custom-variant dark (&:where(.app-dark, .app-dark *));
+
+/* ---------------------------------------------------------------
+ * Design tokens. One source of truth, redefined for dark mode.
+ * Exposed to Tailwind as bg-canvas, bg-surface, text-ink, text-muted,
+ * border-line, text-accent etc. via @theme inline below.
+ * ------------------------------------------------------------- */
+:root {
+  --cp-canvas: #f7f7f8;
+  --cp-surface: #ffffff;
+  --cp-surface-2: #f3f3f5;
+  --cp-surface-hover: #f0f0f3;
+  --cp-line: #e6e6ea;
+  --cp-line-strong: #d4d4da;
+  --cp-ink: #17171c;
+  --cp-ink-2: #3f3f48;
+  --cp-muted: #6b6b76;
+  --cp-faint: #9a9aa5;
+  --cp-accent: #4f46e5;
+  --cp-accent-ink: #4338ca;
+  --cp-accent-soft: #eef0ff;
+  --cp-success: #15803d;
+  --cp-success-soft: #ecfdf3;
+  --cp-warning: #b45309;
+  --cp-warning-soft: #fff7ed;
+  --cp-danger: #b91c1c;
+  --cp-danger-soft: #fef2f2;
+  --cp-info: #0369a1;
+  --cp-info-soft: #f0f9ff;
+  --cp-shadow-sm: 0 1px 2px rgb(16 16 24 / 0.04), 0 1px 1px rgb(16 16 24 / 0.03);
+  --cp-shadow-md: 0 4px 16px -4px rgb(16 16 24 / 0.08), 0 2px 4px rgb(16 16 24 / 0.04);
+  --cp-radius: 10px;
+  --cp-sidebar-w: 248px;
+  --cp-sidebar-w-collapsed: 64px;
+  color-scheme: light;
+}
+
+:root.app-dark {
+  --cp-canvas: #0d0d10;
+  --cp-surface: #141418;
+  --cp-surface-2: #1b1b21;
+  --cp-surface-hover: #202027;
+  --cp-line: #26262e;
+  --cp-line-strong: #34343e;
+  --cp-ink: #ededf0;
+  --cp-ink-2: #c6c6ce;
+  --cp-muted: #8f8f9b;
+  --cp-faint: #64646f;
+  --cp-accent: #818cf8;
+  --cp-accent-ink: #a5b4fc;
+  --cp-accent-soft: rgb(129 140 248 / 0.12);
+  --cp-success: #4ade80;
+  --cp-success-soft: rgb(74 222 128 / 0.1);
+  --cp-warning: #fbbf24;
+  --cp-warning-soft: rgb(251 191 36 / 0.1);
+  --cp-danger: #f87171;
+  --cp-danger-soft: rgb(248 113 113 / 0.1);
+  --cp-info: #38bdf8;
+  --cp-info-soft: rgb(56 189 248 / 0.1);
+  --cp-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --cp-shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-canvas: var(--cp-canvas);
+  --color-surface: var(--cp-surface);
+  --color-surface-2: var(--cp-surface-2);
+  --color-surface-hover: var(--cp-surface-hover);
+  --color-line: var(--cp-line);
+  --color-line-strong: var(--cp-line-strong);
+  --color-ink: var(--cp-ink);
+  --color-ink-2: var(--cp-ink-2);
+  --color-muted: var(--cp-muted);
+  --color-faint: var(--cp-faint);
+  --color-accent: var(--cp-accent);
+  --color-accent-ink: var(--cp-accent-ink);
+  --color-accent-soft: var(--cp-accent-soft);
+  --color-success: var(--cp-success);
+  --color-success-soft: var(--cp-success-soft);
+  --color-warning: var(--cp-warning);
+  --color-warning-soft: var(--cp-warning-soft);
+  --color-danger: var(--cp-danger);
+  --color-danger-soft: var(--cp-danger-soft);
+  --color-info: var(--cp-info);
+  --color-info-soft: var(--cp-info-soft);
+  --shadow-card: var(--cp-shadow-sm);
+  --shadow-pop: var(--cp-shadow-md);
+  --radius-card: var(--cp-radius);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: var(--cp-accent-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .cp-card {
+    @apply bg-surface border border-line rounded-card shadow-card;
+  }
+  .cp-card-pad {
+    @apply p-5;
+  }
+  .cp-label {
+    @apply text-[12px] font-medium text-muted;
+  }
+  .cp-section-title {
+    @apply text-[13px] font-semibold text-ink tracking-[-0.005em];
+  }
+  .cp-kbd {
+    @apply inline-flex items-center rounded border border-line bg-surface-2 px-1.5 text-[11px] text-muted;
+  }
+}

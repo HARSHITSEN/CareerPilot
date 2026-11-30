@@ -1,0 +1,48 @@
+# Optional infrastructure via Docker Desktop.
+# The default local setup does NOT need Docker: `start-project.bat` runs an embedded PostgreSQL.
+# Use this file instead when Docker Desktop is installed, or to get Redis (needed from Phase 6).
+#
+#   docker compose up -d redis              # Redis only (keep embedded PostgreSQL)
+#   docker compose --profile postgres up -d # Redis + PostgreSQL in Docker (stop the embedded DB first)
+#
+# All ports bind to 127.0.0.1 only - never exposed to your network or a tunnel.
+
+name: careerpilot
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LOCAL_DB_USER:-careerpilot}
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in .env}
+      POSTGRES_DB: careerpilot
+    ports:
+      - "127.0.0.1:${LOCAL_DB_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LOCAL_DB_USER:-careerpilot} -d careerpilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  redisdata:
