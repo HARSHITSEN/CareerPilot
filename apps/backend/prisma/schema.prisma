@@ -275,6 +275,7 @@ model User {
   companyReviews       CompanyReview[]
   companySalaries      CompanySalary[]
   referrals            Referral[]
+  oauthStates OAuthState[]
 }
 
 model Session {
@@ -884,6 +885,10 @@ model EmailMessage {
   bodyText        String?
   sentAt          DateTime?
   receivedAt      DateTime?
+  /// Why the deterministic classifier chose the category (the phrase that matched)
+  classificationNote String?
+  /// When a reply/stage change was applied to the linked application (prevents re-applying on re-sync)
+  processedAt     DateTime?
   createdAt       DateTime       @default(now())
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -894,6 +899,22 @@ model EmailMessage {
 
   @@unique([userId, providerMessageId])
   @@index([userId, createdAt])
+}
+
+/// Single-use OAuth "state" for the Google consent redirect (CSRF protection + PKCE verifier).
+model OAuthState {
+  id                    String   @id @default(cuid())
+  userId                String
+  provider              String
+  stateHash             String   @unique
+  /// AES-256-GCM encrypted PKCE code_verifier
+  encryptedVerifier     String
+  expiresAt             DateTime
+  createdAt             DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model EmailTemplate {

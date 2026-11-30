@@ -25,7 +25,10 @@ _Updated: 2026-11-30 · Phases 1-5 complete · Now: **Phase 6 - Application auto
   candidate-selection.ts (pure rules + limits), cover-letter.ts (facts only, no AI), applications/recruiters services.
   Start/resume sets nextScheduledRunAt=now; stop/emergency cancels queued tasks. Nothing is ever submitted.
   Phase 7 should add EMAIL_EVENT ApplicationEvents (source 'EMAIL_EVENT') and use Application.followUpAt.
-- **7 Communication:** Google OAuth (user-supplied client), Gmail sync/classify/draft/approved send, templates, follow-ups.
+- **7 Communication:** DONE (branch phase-7). `apps/backend/src/email/`: google.client.ts (endpoints overridable only in
+  NODE_ENV=test via GOOGLE_AUTH_BASE/GOOGLE_TOKEN_BASE/GMAIL_API_BASE), gmail-connection.service.ts (OAuthState table, PKCE,
+  encrypted creds in PlatformConnection 'gmail'), email.service.ts (sync/classify/link, drafts, send, follow-ups),
+  EmailScheduler (queue tick hook, hourly). Phase 8 can read INTERVIEW_INVITE emails (EmailMessage.category) to propose interviews.
 - **8 Interviews:** question bank, mock interviews with rubric, interview records, Google Calendar + .ics fallback.
 - **9 Career intelligence:** skill gaps from postings, learning roadmap, referral finder (assisted), analytics page.
 - **10 Reliability:** single-port production serving, security headers/CSP, SSE live updates, queue recovery, Cloudflare Tunnel docs.

@@ -3,12 +3,12 @@
 A local-first, zero-subscription AI career agent: upload your resume once, set your preferences,
 and let the agent discover, verify, match and prepare job applications - with you in control.
 
-> **Status: Phases 1–6 of 10 complete.** Authentication, the dashboard and automation center, resume upload
+> **Status: Phases 1–7 of 10 complete.** Authentication, the dashboard and automation center, resume upload
 > and parsing with profile auto-fill, onboarding, local-AI job matching (Ollama optional), resume optimizer,
 > job discovery from official company boards and assisted LinkedIn/Naukri search, ghost-job and scam detection,
 > company and salary intelligence, and approval-first application preparation (tailored resume + cover letter,
-> application CRM, recruiters) all work. CareerPilot never submits an application for you. Gmail, interviews
-> and analytics arrive in later phases; see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+> application CRM, recruiters) and Gmail communication (reply detection, approved sending, follow-ups) all work.
+> CareerPilot never submits an application or sends an email without your confirmation. Interviews and analytics arrive in later phases; see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 > Pages for future features are clearly labelled as planned and never show fabricated data.
 
 ## Quick start (Windows)

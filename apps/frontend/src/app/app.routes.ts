@@ -27,6 +27,7 @@ const LIVE_PAGES: Record<string, () => Promise<unknown>> = {
   applications: () => import('./features/applications/applications.component').then((m) => m.ApplicationsComponent),
   'applications/:id': () => import('./features/applications/application-detail.component').then((m) => m.ApplicationDetailComponent),
   recruiters: () => import('./features/applications/recruiters.component').then((m) => m.RecruitersComponent),
+  email: () => import('./features/email/email-center.component').then((m) => m.EmailCenterComponent),
 };
 
 /** Extra route data per page (bound to component inputs). */

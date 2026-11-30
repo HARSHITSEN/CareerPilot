@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import type { ApplicationDetail, ApplicationDocumentInfo, ApplicationStage, RecruiterInfo } from '@careerpilot/shared-types';
+import type { ApplicationDetail, ApplicationDocumentInfo, ApplicationStage, EmailMessageInfo, RecruiterInfo } from '@careerpilot/shared-types';
+import { EmailApi } from '../../core/api/email.api';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -105,6 +106,24 @@ import { StatusPillComponent } from '../../shared/components/status-pill.compone
             </div>
           </section>
 
+          <!-- Emails -->
+          <section class="cp-card" aria-labelledby="mail-title">
+            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+              <h2 id="mail-title" class="cp-section-title">Emails</h2>
+              <p-button label="Write email" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" [loading]="drafting()" (onClick)="writeEmail(a)" />
+            </header>
+            <ul class="divide-y divide-line">
+              @for (m of emails(); track m.id) {
+                <li class="px-5 py-2.5 text-[12.5px]">
+                  <div class="flex justify-between gap-2"><span class="min-w-0 truncate font-medium">{{ m.direction === 'INBOUND' ? '← ' : '→ ' }}{{ m.subject }}</span><span class="shrink-0 text-faint">{{ (m.receivedAt ?? m.sentAt ?? m.createdAt) | date: 'd MMM' }}</span></div>
+                  <div class="text-muted">{{ m.direction === 'INBOUND' ? m.fromAddress : (m.status === 'SENT' ? 'Sent' : 'Draft') + (m.toAddresses.length ? ' to ' + m.toAddresses.join(', ') : '') }}</div>
+                </li>
+              } @empty {
+                <li class="px-5 py-3 text-[12.5px] text-faint">No emails yet. Replies are linked here automatically when Gmail is connected.</li>
+              }
+            </ul>
+          </section>
+
           <!-- Timeline -->
           <section class="cp-card" aria-labelledby="tl-title">
             <h2 id="tl-title" class="cp-section-title border-b border-line px-5 py-4">Timeline</h2>
@@ -135,6 +154,9 @@ export class ApplicationDetailComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly recruiters = signal<RecruiterInfo[]>([]);
+  private readonly email = inject(EmailApi);
+  protected readonly emails = signal<EmailMessageInfo[]>([]);
+  protected readonly drafting = signal(false);
   protected readonly followUp = signal<Date | null>(null);
   protected readonly stageOptions = MANUAL_STAGES.map((s) => ({ label: STAGE_META[s].label, value: s }));
   protected notes = '';
@@ -142,6 +164,29 @@ export class ApplicationDetailComponent implements OnInit {
   ngOnInit(): void {
     this.api.get(this.id()).subscribe({ next: (a) => this.set(a), error: (e: unknown) => this.error.set(errorMessage(e, 'Application not found.')) });
     this.api.recruiters().subscribe({ next: (r) => this.recruiters.set(r), error: () => undefined });
+    this.email.messages({ applicationId: this.id() }).subscribe({ next: (m) => this.emails.set(m), error: () => undefined });
+  }
+
+  /** Starts a draft from the most fitting template and opens it in the Email Center. */
+  writeEmail(a: ApplicationDetail): void {
+    this.drafting.set(true);
+    this.email.templates().subscribe({
+      next: (templates) => {
+        const purpose = a.stage === 'INTERVIEW_COMPLETED' ? 'THANK_YOU' : ['RESPONSE_RECEIVED', 'RECRUITER_CONTACTED', 'ASSESSMENT'].includes(a.stage) ? 'RECRUITER_REPLY' : 'FOLLOW_UP';
+        const tpl = templates.find((t) => t.purpose === purpose);
+        this.email.createDraft({ applicationId: a.id, templateId: tpl?.id ?? null }).subscribe({
+          next: () => {
+            this.drafting.set(false);
+            void this.router.navigate(['/email']);
+          },
+          error: (e: unknown) => {
+            this.drafting.set(false);
+            this.toast.add({ severity: 'error', summary: errorMessage(e) });
+          },
+        });
+      },
+      error: () => this.drafting.set(false),
+    });
   }
 
   stage(s: ApplicationStage) {

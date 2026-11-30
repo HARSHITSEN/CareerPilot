@@ -87,7 +87,7 @@ export const INTEGRATION_CATALOG: CatalogEntry[] = [
     name: 'Gmail',
     category: 'communication',
     description: 'Detect recruiter replies and interview invites; send approved emails.',
-    accessNote: 'Requires your own free Google Cloud OAuth client (Gmail API). Planned for Phase 7.',
+    accessNote: 'Connect on the Email Center page with your own free Google Cloud OAuth client (Gmail API). Reads job-related mail; sends only emails you approve.',
     availableFromPhase: 7,
     defaultStatus: 'NOT_CONNECTED',
   },
