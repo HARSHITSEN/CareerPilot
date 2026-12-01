@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-12-01 · Current phase: **7 - Communication (complete)** · Next: **Phase 8 - Interviews**_
+_Last updated: 2026-12-01 · Current phase: **8 - Interviews (complete)** · Next: **Phase 9 - Career intelligence**_
 
 ## Phase overview
 
@@ -13,9 +13,17 @@ _Last updated: 2026-12-01 · Current phase: **7 - Communication (complete)** · 
 | 5 | Ghost-job & scam detection, company research, salary intelligence | ✅ Complete |
 | 6 | Tailored resumes, cover letters, application engine, approval center, CRM, task queue | ✅ Complete |
 | 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | ✅ Complete |
-| 8 | Interview prep, mock interviews, Google Calendar | ⏳ Next |
-| 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | Planned |
+| 8 | Interview prep, mock interviews, Google Calendar | ✅ Complete |
+| 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | ⏳ Next |
 | 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+
+## Completed (Phase 8)
+
+- **Interview preparation** from a curated offline question bank (11 topics: Angular, TypeScript, JavaScript, RxJS, NgRx/state, HTML & CSS, testing, web performance & security, Node.js & APIs, frontend system design, HR & behavioural) with beginner → advanced difficulty, the key points a strong answer covers and a model answer. Pick an application to focus on its skills (HR is always included). Optional extra questions from your local model are labelled "AI-generated"; when Ollama is unavailable the page says so.
+- **Mock interviews:** timed text interviews; each answer is scored by an explainable rubric (70% key-point coverage, 15% depth, 15% structure - STAR and measurable results for behavioural answers, concrete examples or code for technical ones). Feedback lists exactly what you covered and missed, with the model answer; optional local-AI feedback. History and score trend are kept.
+- **Interviews & calendar:** interviews are stored with their own IANA time zone and shown in it (plus your local time when different). Interview invitations detected in Gmail become proposals: date, time range, duration, time zone (IST, PST, EST, CET, …), meeting link (Meet, Zoom, Teams, Webex) and round type are read deterministically, with the exact text used as evidence; anything not found is left for you to fill in. Linking an interview moves the application to "Interview scheduled" (completing it → "Interview completed"), forward only.
+- **Calendar sync:** an `.ics` download works with every calendar app (reminders 1 day and 30 minutes before). Google Calendar uses the same OAuth client with its own consent and the narrow `calendar.events` scope. Each event is added or updated only after you confirm it; duplicates are prevented (matched by a private event property even if local records are lost); rescheduling marks the Google event "out of date" until you approve the update; cancelled interviews can be removed. Blocked during emergency stop.
+- **Pages:** Interview Prep, Mock Interview, Calendar.
 
 ## Completed (Phase 7)
 
@@ -110,10 +118,10 @@ _Last updated: 2026-12-01 · Current phase: **7 - Communication (complete)** · 
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 143 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail) | 87 | `npm run test:e2e -w @careerpilot/backend` |
-| Frontend unit (Vitest) | 44 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 28 | `npm run test:browser` |
+| Backend unit (Jest) | 154 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar) | 92 | `npm run test:e2e -w @careerpilot/backend` |
+| Frontend unit (Vitest) | 46 | `npm run test -w @careerpilot/frontend` |
+| Browser E2E (Playwright, isolated stack) | 31 | `npm run test:browser` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 
@@ -121,7 +129,7 @@ Covered (Phase 1): auth flows, CSRF, refresh-token reuse, logout invalidation, p
 
 ## Pending (by phase)
 
-See the phase table above. Not yet started: Google Calendar, WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
+See the phase table above. Not yet started: WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
 
 ## Blockers / constraints
 

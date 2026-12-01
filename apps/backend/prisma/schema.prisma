@@ -1052,6 +1052,9 @@ model MockInterview {
   status       String    @default("IN_PROGRESS")
   overallScore Int?
   feedback     Json?
+  /// Question-bank ids planned for this session, in order
+  questionIds  String[]
+  difficulty   String?
   startedAt    DateTime  @default(now())
   completedAt  DateTime?
 
@@ -1065,6 +1068,8 @@ model MockInterviewAnswer {
   id              String   @id @default(cuid())
   mockInterviewId String
   questionId      String?
+  /// Id in the curated question bank (src/interviews/question-bank.ts)
+  bankQuestionId  String?
   questionText    String
   answerText      String
   timeTakenSec    Int?

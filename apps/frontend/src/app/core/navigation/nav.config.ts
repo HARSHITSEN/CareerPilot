@@ -20,7 +20,7 @@ export interface NavSection {
   items: NavItem[];
 }
 
-export const CURRENT_PHASE = 7;
+export const CURRENT_PHASE = 8;
 
 export const NAV_SECTIONS: NavSection[] = [
   {
