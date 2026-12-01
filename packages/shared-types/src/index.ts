@@ -1079,3 +1079,94 @@ export interface CalendarConnectionInfo {
   redirectUri: string;
 }
 
+// ---------- Career intelligence (Phase 9) ----------
+export interface SkillGapInfo {
+  skill: string;
+  demand: number;
+  jobCount: number;
+  share: number;
+  requiredIn: number;
+  priority: number;
+  exampleJobs: { id: string; title: string; companyName: string }[];
+}
+
+export interface SkillGapReport {
+  analyzedJobs: number;
+  /** true when fewer jobs than needed for a meaningful analysis */
+  insufficientData: boolean;
+  minimumJobs: number;
+  analyzedAt: string | null;
+  gaps: SkillGapInfo[];
+}
+
+export interface LearningItemInfo {
+  id: string;
+  kind: 'learn' | 'practice' | 'project';
+  title: string;
+  url: string | null;
+  done: boolean;
+}
+
+export interface LearningWeekInfo {
+  id: string;
+  title: string;
+  skill: string;
+  weekStart: string;
+  items: LearningItemInfo[];
+  progress: number;
+  status: 'ACTIVE' | 'COMPLETED';
+}
+
+export type ReferralStatus = 'IDENTIFIED' | 'MESSAGE_DRAFTED' | 'REQUESTED' | 'RESPONDED' | 'REFERRED' | 'DECLINED';
+
+export interface ReferralInfo {
+  id: string;
+  contactName: string;
+  contactTitle: string | null;
+  profileUrl: string | null;
+  source: string | null;
+  companyName: string | null;
+  jobId: string | null;
+  jobTitle: string | null;
+  status: ReferralStatus;
+  messageDraft: string | null;
+  sentAt: string | null;
+  respondedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReferralSearchInfo {
+  companyName: string;
+  jobTitle: string | null;
+  links: { label: string; url: string }[];
+}
+
+export interface RateRow {
+  key: string;
+  label: string;
+  applications: number;
+  responses: number;
+  interviews: number;
+  offers: number;
+  responseRate: number | null;
+  interviewRate: number | null;
+}
+
+export interface AnalyticsReport {
+  generatedAt: string;
+  funnel: { applied: number; responded: number; interviewing: number; offers: number; rejected: number; responseRate: number | null; interviewRate: number | null; offerRate: number | null };
+  medianDaysToResponse: number | null;
+  byPlatform: RateRow[];
+  byResumeVersion: RateRow[];
+  bySource: RateRow[];
+  matchScoreDistribution: { label: string; count: number }[];
+  salaryDistribution: { label: string; count: number }[];
+  weekly: { weekStart: string; discovered: number; applied: number; responses: number }[];
+  mockScores: { date: string; topic: string; score: number }[];
+  emails: { received: number; sent: number; byCategory: Record<string, number> };
+  weeklyReport: string[];
+  /** Sample sizes too small for a rate are shown as null, never guessed */
+  notes: string[];
+}

@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-12-01 · Current phase: **8 - Interviews (complete)** · Next: **Phase 9 - Career intelligence**_
+_Last updated: 2026-12-01 · Current phase: **9 - Career intelligence (complete)** · Next: **Phase 10 - Reliability & production**_
 
 ## Phase overview
 
@@ -14,8 +14,17 @@ _Last updated: 2026-12-01 · Current phase: **8 - Interviews (complete)** · Nex
 | 6 | Tailored resumes, cover letters, application engine, approval center, CRM, task queue | ✅ Complete |
 | 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | ✅ Complete |
 | 8 | Interview prep, mock interviews, Google Calendar | ✅ Complete |
-| 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | ⏳ Next |
-| 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | Planned |
+| 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | ✅ Complete |
+| 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | ⏳ Next |
+
+## Completed (Phase 9)
+
+- **Skill gaps** from the jobs you collected (last 120 days): skills the job descriptions ask for that your verified profile lacks, with how many jobs ask, how often it is required, and example jobs. Aliases count once (Node / NodeJS / Node.js); a single nice-to-have mention is not a gap; skills in jobs you already match well rank higher. Fewer than 3 jobs with skills shows "Insufficient data".
+- **Learning roadmap:** one skill per week from next Monday - official documentation (angular.dev, rxjs.dev, docs.docker.com, …; unknown skills get an honest search link, never an invented course), a practice task and a mini project - with checkboxes and progress. New plans keep weeks you already started.
+- **Referrals:** search links that open LinkedIn / web searches in your own browser (nothing scraped), contacts you record with status history (identified → drafted → requested → responded → referred/declined, with dates), and a short request message built from your verified profile and the job, to copy and send yourself.
+- **Analytics:** funnel (applied → responded → interviewing → offers) with rates, median days to a response, rates by platform, resume version and who prepared the application, 12-week activity, match-score and salary distributions, mock-interview score trend, email counts, a plain-language weekly report and CSV export. Groups with fewer than 3 applications show "–" instead of a misleading rate.
+- **Negotiation** (counter-offer band, walk-away figure, talking points, script) shipped in Phase 5 on the Salary page.
+- Every page in the navigation is now live; the "planned" placeholder is no longer used.
 
 ## Completed (Phase 8)
 
@@ -118,10 +127,10 @@ _Last updated: 2026-12-01 · Current phase: **8 - Interviews (complete)** · Nex
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 154 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar) | 92 | `npm run test:e2e -w @careerpilot/backend` |
+| Backend unit (Jest) | 159 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar) | 96 | `npm run test:e2e -w @careerpilot/backend` |
 | Frontend unit (Vitest) | 46 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 31 | `npm run test:browser` |
+| Browser E2E (Playwright, isolated stack) | 35 | `npm run test:browser` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 

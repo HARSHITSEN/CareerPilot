@@ -50,7 +50,7 @@ test('dashboard shows real (empty) data, readiness and local services', async ({
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
 });
 
-test('every sidebar link opens a real or clearly-labelled planned page', async ({ page }) => {
+test('every sidebar link opens a real, working page', async ({ page }) => {
   await login(page);
   const links = page.locator('nav[aria-label="Main"] a');
   const hrefs = await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')!));
@@ -59,11 +59,9 @@ test('every sidebar link opens a real or clearly-labelled planned page', async (
     await page.goto(href);
     await expect(page.getByText('Page not found'), href).toHaveCount(0);
     await expect(page.locator('h1'), 'h1 on ' + href).toHaveCount(1);
+    // All phases are implemented: no page may still show a "planned" placeholder
+    await expect(page.getByText(/^Planned · Phase/), 'planned placeholder on ' + href).toHaveCount(0);
   }
-  // A feature that is still planned shows an honest "planned" page
-  await page.goto('/skills');
-  await expect(page.getByText('Planned · Phase 9')).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/04-planned.png`, fullPage: true });
 });
 
 test('automation center: settings persist and emergency stop round-trips', async ({ page }) => {

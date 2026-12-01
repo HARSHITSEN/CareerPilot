@@ -25,6 +25,7 @@ import { IntelligenceModule } from './job-intelligence/intelligence.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { EmailModule } from './email/email.module';
 import { InterviewsModule } from './interviews/interviews.module';
+import { CareerModule } from './career/career.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { InterviewsModule } from './interviews/interviews.module';
     ApplicationsModule,
     EmailModule,
     InterviewsModule,
+    CareerModule,
   ],
   providers: [
     // Order matters: rate limit -> CSRF -> authentication.

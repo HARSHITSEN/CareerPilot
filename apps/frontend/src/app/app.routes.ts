@@ -31,6 +31,10 @@ const LIVE_PAGES: Record<string, () => Promise<unknown>> = {
   'interviews/prep': () => import('./features/interviews/interview-prep.component').then((m) => m.InterviewPrepComponent),
   'interviews/mock': () => import('./features/interviews/mock-interview.component').then((m) => m.MockInterviewComponent),
   'interviews/calendar': () => import('./features/interviews/interview-calendar.component').then((m) => m.InterviewCalendarComponent),
+  skills: () => import('./features/career/skill-gaps.component').then((m) => m.SkillGapsComponent),
+  learning: () => import('./features/career/learning.component').then((m) => m.LearningComponent),
+  referrals: () => import('./features/career/referrals.component').then((m) => m.ReferralsComponent),
+  analytics: () => import('./features/career/analytics.component').then((m) => m.AnalyticsComponent),
 };
 
 /** Extra route data per page (bound to component inputs). */

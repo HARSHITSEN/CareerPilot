@@ -33,5 +33,6 @@ _Updated: 2026-11-30 · Phases 1-5 complete · Now: **Phase 6 - Application auto
   (rubric), invite-parser.ts (dates/zones/links with evidence), ics.ts, prep.service.ts (mock interviews; bank ids in
   MockInterview.questionIds), interviews.service.ts (CRUD, proposals, Google Calendar sync with explicit confirm).
   Calendar OAuth lives in email/gmail-connection.service.ts (provider 'google_calendar', same OAuth client, same callback).
-- **9 Career intelligence:** skill gaps from postings, learning roadmap, referral finder (assisted), analytics page.
+- **9 Career intelligence:** DONE (branch phase-9). `apps/backend/src/career/`: career-math.ts (pure: gaps, roadmap,
+  referral text, stats helpers), career.service.ts (gaps, roadmap, referrals), insights.service.ts (analytics report + CSV).
 - **10 Reliability:** single-port production serving, security headers/CSP, SSE live updates, queue recovery, Cloudflare Tunnel docs.
