@@ -3,6 +3,7 @@ import { parseBoardInput } from './feeds';
 import { htmlToText } from './html';
 import { extractJobPosting } from './jsonld';
 import { isPrivateIp, safeFetch } from './safe-fetch';
+import { titleMatches } from './relevance';
 
 describe('SSRF protection', () => {
   it.each(['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.1.10', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '224.0.0.1'])('%s is private', (ip) => {
@@ -106,5 +107,24 @@ describe('buildAssistedLinks', () => {
   });
   it('can limit links to one platform', () => {
     expect(buildAssistedLinks('Angular', {}, 'naukri').map((l) => l.platform)).toEqual(['naukri']);
+  });
+});
+
+describe('titleMatches (discovery relevance)', () => {
+  const role = ['angular', 'frontend', 'ui'];
+  it('matches whole target words, including split "Front End" / "Front-End"', () => {
+    for (const t of ['Senior Angular Developer', 'Frontend Engineer', 'Front-End Developer', 'Front End Developer (React)', 'UI Developer', 'Sr. UI/UX Engineer']) {
+      expect(titleMatches(t, role, [])).toBe(true);
+    }
+  });
+  it('does not match target words hidden inside other words', () => {
+    for (const t of ['Build & Release Engineer', 'Quality Analyst', 'Guidewire Consultant', 'Equity Research Associate', 'Backend Engineer']) {
+      expect(titleMatches(t, role, [])).toBe(false);
+    }
+  });
+  it('matches keyword phrases on word boundaries only', () => {
+    expect(titleMatches('Java Developer - Immediate Joiner', [], ['immediate joiner'])).toBe(true);
+    expect(titleMatches('JavaScript Developer', [], ['java'])).toBe(false);
+    expect(titleMatches('Node.js Developer', [], ['node.js'])).toBe(true);
   });
 });

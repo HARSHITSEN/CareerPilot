@@ -8,6 +8,7 @@ import { tokens } from '../job-matching/match-engine';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { findKnownSkills } from '../resumes/parser/skill-dictionary';
+import { titleMatches } from './relevance';
 import { buildAssistedLinks } from './assisted-search';
 import { fetchFeed, parseBoardInput } from './feeds';
 import { extractJobPosting, SourceJob } from './jsonld';
@@ -197,9 +198,7 @@ export class DiscoveryService {
     const mine = new Set(skills.map((s) => s.name.toLowerCase()));
     const keywords = (prefs?.keywords ?? []).map((k) => k.toLowerCase());
     return (j) => {
-      const title = j.title.toLowerCase();
-      if ([...roleWords].some((w) => title.includes(w))) return true;
-      if (keywords.some((k) => title.includes(k))) return true;
+      if (titleMatches(j.title, roleWords, keywords)) return true;
       const found = findKnownSkills(`${j.title}\n${j.description.slice(0, 6000)}`).filter((s) => mine.has(s.name.toLowerCase()));
       return found.length >= 3 || (roleWords.size === 0 && mine.size === 0);
     };

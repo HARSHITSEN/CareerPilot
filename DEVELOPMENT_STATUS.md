@@ -146,7 +146,7 @@ _Last updated: 2026-12-01 · Current phase: **10 - Reliability & production (com
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 159 | `npm run test -w @careerpilot/backend` |
+| Backend unit (Jest) | 162 | `npm run test -w @careerpilot/backend` |
 | Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar, production single-port serving) | 102 | `npm run test:e2e -w @careerpilot/backend` |
 | Frontend unit (Vitest) | 46 | `npm run test -w @careerpilot/frontend` |
 | Browser E2E (Playwright, isolated stack) | 37 (35 in dev mode + 2 production-only) | `npm run test:browser` · `npm run test:browser -- --prod` |
