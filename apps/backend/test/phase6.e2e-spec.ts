@@ -77,6 +77,7 @@ describe('Phase 6: application pipeline & CRM (e2e)', () => {
     await alice.send('post', '/api/discovery/feeds', { provider: 'GREENHOUSE', token: 'orbit' });
     await alice.send('put', '/api/automation/settings', { minMatchScore: 40, ...settings });
     const res = await alice.send('post', '/api/automation/start');
+    if (res.status !== 200) console.log('DEBUG start', JSON.stringify(res.body));
     expect(res.status).toBe(200);
     expect(res.body.readiness.every((r: { passed: boolean }) => r.passed)).toBe(true);
     return res.body;

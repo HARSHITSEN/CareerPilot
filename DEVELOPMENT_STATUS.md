@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: 2026-12-01 · Current phase: **9 - Career intelligence (complete)** · Next: **Phase 10 - Reliability & production**_
+_Last updated: 2026-12-01 · Current phase: **10 - Reliability & production (complete)** · **All 10 phases complete**_
 
 ## Phase overview
 
@@ -15,7 +15,26 @@ _Last updated: 2026-12-01 · Current phase: **9 - Career intelligence (complete)
 | 7 | Gmail OAuth, drafting, approved sending, reply detection, follow-ups | ✅ Complete |
 | 8 | Interview prep, mock interviews, Google Calendar | ✅ Complete |
 | 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | ✅ Complete |
-| 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | ⏳ Next |
+| 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | ✅ Complete |
+
+## Completed (Phase 10)
+
+- **Production single-port mode** (`start-production.bat`): builds the web app and API, applies migrations and serves both
+  from one loopback port (`PROD_PORT`, default 8080). `--no-build` reruns the last build. `PUBLIC_URL=https://…` turns on Secure cookies.
+- **Strict Content-Security-Policy** for the web app: `script-src 'self'` (no inline JavaScript: the theme bootstrap moved to
+  `theme-init.js` and critical-CSS inlining is off), no third-party origins, `frame-ancestors 'none'`, `object-src 'none'`,
+  `no-referrer`. The whole browser suite runs CSP-clean against the production build (`npm run test:browser -- --prod`).
+- Hashed assets cached for a year (`immutable`), `index.html` never cached; SPA fallback for client routes; unknown assets
+  are a real 404; path traversal, NUL bytes and malformed URL encodings are rejected (400) instead of crashing.
+- **Health:** `/api/health` and `check-health.bat` report the PostgreSQL task queue (waiting / running / failed in 24 h /
+  stalled > 30 min); Redis and Ollama are reported as optional. `check-health.bat` detects development or production mode.
+- **Queue recovery:** tasks interrupted by a crash or restart are re-queued at boot (Phase 6), now visible in health.
+- **Remote access:** Cloudflare Tunnel guide with Cloudflare Access ([docs/deployment.md](docs/deployment.md)); never an open router port.
+- **Security review:** [SECURITY.md](SECURITY.md) lists every control.
+- **Dependency audit (2026-12-01):** `npm audit --omit=dev` → **0 vulnerabilities** in shipped dependencies. The full tree reports
+  30 moderate/high advisories, all in development tooling (Angular CLI / npm packaging helpers) that never runs in the app.
+- Docs refreshed (architecture without Redis, operations, Windows setup); live updates use polling (automation page during a run,
+  notification badge every 60 s) - WebSockets/SSE were not needed.
 
 ## Completed (Phase 9)
 
@@ -109,28 +128,28 @@ _Last updated: 2026-12-01 · Current phase: **9 - Career intelligence (complete)
 - Single-user registration mode (default), multi-user-ready data model.
 - Automation control: deterministic state machine (start/pause/resume/stop/emergency stop/clear), readiness gating, optimistic concurrency, validated settings (limits, mode, thresholds, platforms, approvals).
 - Analytics dashboard endpoint computed from real rows only (demo rows excluded).
-- Health endpoints (live DB / Redis / Ollama probes), integration catalog with honest access notes.
+- Health endpoints (live DB / task queue / optional Redis / Ollama probes), integration catalog with honest access notes.
 - Notifications, audit log (every important action), data export (no secrets), account deletion.
 - Centralized error filter, request IDs, structured request logging.
 
 **Frontend (Angular 21 zoneless + PrimeNG 21 + Tailwind 4)**
 - Design tokens (light/dark) shared by Tailwind utilities, PrimeNG preset and ECharts; no-flash theme init; layer ordering instead of global PrimeNG overrides.
 - Responsive shell: collapsible sidebar (persisted), mobile drawer, topbar with breadcrumbs, theme toggle, unread badge, account menu, skip link.
-- Pages: Login, Signup, Forgot/Reset password, Dashboard, Automation Center, Integrations, Notifications, Settings, Privacy & Security, plus labelled "planned" pages for all 22 future pages (no dead links), Not found.
+- Pages: Login, Signup, Forgot/Reset password, Dashboard, Automation Center, Integrations, Notifications, Settings, Privacy & Security, plus labelled "planned" pages for all 22 future pages (no dead links; all built by Phase 9), Not found.
 - Session restore on startup, single-flight 401 → refresh → replay, open-redirect-safe returnUrl.
 
 **Ops**
 - Embedded PostgreSQL (no Docker/admin needed), optional `docker-compose.yml` (Postgres + Redis, loopback only).
 - `start/stop/restart-project.bat`, `check-health.bat`, `backup-database.bat` (online physical backup, restore verified).
 
-## Tests (all passing on 2026-11-29)
+## Tests (all passing on 2026-12-01)
 
 | Suite | Count | Command |
 | --- | --- | --- |
 | Backend unit (Jest) | 159 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar) | 96 | `npm run test:e2e -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar, production single-port serving) | 102 | `npm run test:e2e -w @careerpilot/backend` |
 | Frontend unit (Vitest) | 46 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 35 | `npm run test:browser` |
+| Browser E2E (Playwright, isolated stack) | 37 (35 in dev mode + 2 production-only) | `npm run test:browser` · `npm run test:browser -- --prod` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 
@@ -138,23 +157,24 @@ Covered (Phase 1): auth flows, CSRF, refresh-token reuse, logout invalidation, p
 
 ## Pending (by phase)
 
-See the phase table above. Not yet started: WebSockets for live updates, Cloudflare Tunnel setup, production single-port serving.
+Nothing - all phases are complete. Possible future work: AI-assisted resume parsing for unusual layouts, OCR for scanned PDFs,
+Angular 22 once Node ≥ 22.22.3 is installed.
 
 ## Blockers / constraints
 
 - **Node 22.19** is below Angular 22's minimum (22.22.3), so the project uses Angular 21.2 (LTS). Upgrading Node allows moving to Angular 22 + PrimeNG 22.
 - **No Docker, Redis or Ollama installed.** PostgreSQL runs embedded. Redis is not required: the task queue runs on PostgreSQL. Ollama is optional (AI summaries and suggestions).
-- **LinkedIn and Naukri have no public candidate APIs.** Phase 4 will implement assisted search + URL/description import, not scraping behind login.
+- **LinkedIn and Naukri have no public candidate APIs.** CareerPilot uses assisted search + URL/description import, never scraping behind login.
 - npm 10 crashes resolving Vitest's optional peers in workspaces; `.npmrc` sets `legacy-peer-deps=true` (all required peers are declared explicitly).
 
 ## Known issues
 
-- Resume parsing is rule-based. Unusual layouts (multi-column PDFs, tables, heavily designed templates) may only be partly extracted; the review screen shows what was missed. Local-AI-assisted parsing is planned for Phase 3.
+- Resume parsing is rule-based. Unusual layouts (multi-column PDFs, tables, heavily designed templates) may only be partly extracted; the review screen shows what was missed. With Ollama running, the optimizer and matching use local AI, but parsing itself stays rule-based.
 - Scanned (image-only) PDFs aren't supported yet (no OCR).
 - In dev mode, the first visit to each page can take a few seconds while the dev server compiles it.
 
 - Password-reset links are printed to the API console (the app's Gmail connection is per user and is not used for system mail). The UI says so explicitly.
 - Frontend unit tests (Vitest) occasionally crash with "Worker exited unexpectedly" when free RAM is low; rerunning passes.
-- The API runs in `nest start --watch` dev mode from the launcher; a compiled single-port production mode is planned for Phase 10.
+- `start-project.bat` runs the API in `nest start --watch` dev mode; use `start-production.bat` for the compiled single-port mode.
 - PrimeIcons glyphs contribute a private-use character to some buttons' accessible names (cosmetic for screen readers).
 - `prisma` CLI advertises an 8.0 release candidate; intentionally staying on stable 7.10.1.

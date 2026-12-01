@@ -15,7 +15,7 @@ export class HealthService {
   ) {}
 
   async report(): Promise<HealthReport> {
-    const services = await Promise.all([this.checkDatabase(), this.checkRedis(), this.checkOllama()]);
+    const services = await Promise.all([this.checkDatabase(), this.checkTaskQueue(), this.checkRedis(), this.checkOllama()]);
     const db = services[0];
     return {
       status: db.state === 'up' ? 'ok' : 'degraded',
@@ -36,10 +36,36 @@ export class HealthService {
     }
   }
 
-  /** Redis is required from Phase 6 (BullMQ). A TCP + PING check avoids a client dependency now. */
+  /**
+   * The background task queue lives in PostgreSQL (AutomationTask). Reports tasks waiting, running and
+   * failed in the last 24 h; a task RUNNING for over 30 minutes is reported as stalled.
+   */
+  async checkTaskQueue(): Promise<ServiceHealth> {
+    const started = Date.now();
+    try {
+      const since = new Date(Date.now() - 24 * 3600_000);
+      const stalledBefore = new Date(Date.now() - 30 * 60_000);
+      const [waiting, running, stalled, failed] = await withTimeout(
+        Promise.all([
+          this.prisma.automationTask.count({ where: { status: { in: ['PENDING', 'RETRYING'] } } }),
+          this.prisma.automationTask.count({ where: { status: 'RUNNING' } }),
+          this.prisma.automationTask.count({ where: { status: 'RUNNING', startedAt: { lt: stalledBefore } } }),
+          this.prisma.automationTask.count({ where: { status: 'FAILED', finishedAt: { gte: since } } }),
+        ]),
+        5000,
+      );
+      const parts = [`${waiting} waiting`, `${running} running`, `${failed} failed in 24 h`];
+      if (stalled) parts.push(`${stalled} stalled`);
+      return { name: 'Task queue', state: 'up', detail: `PostgreSQL queue: ${parts.join(', ')}`, latencyMs: Date.now() - started };
+    } catch (e) {
+      return { name: 'Task queue', state: 'down', detail: `Unavailable: ${shortError(e)}` };
+    }
+  }
+
+  /** Redis is optional (the task queue runs on PostgreSQL). A TCP + PING check avoids a client dependency. */
   async checkRedis(): Promise<ServiceHealth> {
     const url = this.config.redisUrl;
-    if (!url) return { name: 'Redis', state: 'not_configured', detail: 'REDIS_URL not set (needed from Phase 6)' };
+    if (!url) return { name: 'Redis', state: 'not_configured', detail: 'Optional - not needed (the task queue runs on PostgreSQL)' };
     const { hostname, port } = new URL(url);
     const started = Date.now();
     const ok = await new Promise<boolean>((resolve) => {
@@ -55,12 +81,12 @@ export class HealthService {
     });
     return ok
       ? { name: 'Redis', state: 'up', detail: 'Responding', latencyMs: Date.now() - started }
-      : { name: 'Redis', state: 'down', detail: `Not reachable at ${hostname}:${port || 6379} (needed from Phase 6)` };
+      : { name: 'Redis', state: 'down', detail: `Not reachable at ${hostname}:${port || 6379} (optional - not needed)` };
   }
 
   async checkOllama(): Promise<ServiceHealth> {
     const base = this.config.ollamaBaseUrl;
-    if (!base) return { name: 'Ollama', state: 'not_configured', detail: 'OLLAMA_BASE_URL not set (needed from Phase 3)' };
+    if (!base) return { name: 'Ollama', state: 'not_configured', detail: 'Optional - OLLAMA_BASE_URL not set (local AI features off)' };
     const started = Date.now();
     try {
       const res = await fetch(new URL('/api/tags', base), { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -69,7 +95,7 @@ export class HealthService {
       const count = body.models?.length ?? 0;
       return { name: 'Ollama', state: 'up', detail: count ? `${count} local model(s) available` : 'Running, but no models pulled yet', latencyMs: Date.now() - started };
     } catch (e) {
-      return { name: 'Ollama', state: 'down', detail: `Not reachable at ${base} (needed from Phase 3)` };
+      return { name: 'Ollama', state: 'down', detail: `Not reachable at ${base} (optional - local AI features off)` };
     }
   }
 }

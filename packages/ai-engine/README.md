@@ -1,11 +1,9 @@
-# @careerpilot/ai-engine (Phase 3)
+# @careerpilot/ai-engine (reserved)
 
-Not implemented yet. Planned contents:
+The local-AI code ships inside the API rather than in this package:
 
-- Ollama client (chat + embeddings) with configurable model names - no model is hardcoded.
-- Prompt templates that treat resumes, job descriptions and web content as **untrusted data**
-  (delimited, never executed as instructions) to resist prompt injection.
-- Hybrid, explainable job-matching scorer (embeddings + keyword/skill/experience/location/salary),
-  with configurable weights.
+- `apps/backend/src/ai/` - Ollama client (chat + embeddings, configurable model names) and `prompt-safety.ts`
+  (resumes, job descriptions and emails are passed as delimited, untrusted data - never as instructions).
+- `apps/backend/src/job-matching/` - the explainable, deterministic match scorer with configurable weights.
 
-Kept as a separate package so it can be unit-tested without NestJS.
+This package is kept as a placeholder in case the AI helpers are extracted for reuse later. It has no code today.

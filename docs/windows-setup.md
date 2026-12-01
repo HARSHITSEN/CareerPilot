@@ -26,14 +26,13 @@ Double-click `start-project.bat` (or run it from a terminal in the project folde
 
 Keep the three windows (DB, API, Web) open while you use the app. Stop everything with `stop-project.bat`.
 
-## 3. Optional now, required later
+## 3. Optional components
 
-| Component | Needed from | Install |
+| Component | Status | Install |
 | --- | --- | --- |
-| **Ollama** (local AI) | Phase 3 | <https://ollama.com/download/windows>, then e.g. `ollama pull qwen2.5:7b` and `ollama pull nomic-embed-text` |
-| **Redis** (job queue) | Phase 6 | Docker Desktop then `docker compose up -d redis`, or Memurai Developer (free), or Redis in WSL |
-| **Docker Desktop** | optional | <https://www.docker.com/products/docker-desktop/> - lets you run PostgreSQL + Redis via `docker-compose.yml` |
-| **Google Cloud OAuth client** | Phase 7-8 | Free; created in your own Google Cloud project for Gmail + Calendar |
+| **Ollama** (local AI) | optional | <https://ollama.com/download/windows>, then e.g. `ollama pull qwen2.5:7b` and `ollama pull nomic-embed-text` |
+| **Docker Desktop** | optional | <https://www.docker.com/products/docker-desktop/> - lets you run PostgreSQL via `docker-compose.yml` instead of the embedded server |
+| **Google Cloud OAuth client** | optional (Gmail + Calendar) | Free; created in your own Google Cloud project for Gmail + Calendar |
 
 `check-health.bat` shows which of these are reachable.
 

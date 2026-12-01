@@ -2,7 +2,7 @@
 
 ## Health
 
-- `check-health.bat` - PostgreSQL, API, web app (required) plus Redis and Ollama (later phases).
+- `check-health.bat` - PostgreSQL, API and web app (required; detects development or production mode), the PostgreSQL task queue, and optional Redis/Ollama.
 - `GET /api/health` - JSON dependency report; HTTP 503 when the database is down.
 - `GET /api/health/live` - process liveness only.
 
@@ -41,9 +41,8 @@ id as `X-Request-Id`; error responses include the same `requestId`, so a UI erro
 the server log. Security-relevant and automation actions are also written to the audit log
 (Privacy & Security page).
 
-## Public access (planned, Phase 10)
+## Public access
 
-Cloudflare Tunnel can expose the app over HTTPS without opening router ports. It is not set up yet.
-When it is: the computer must stay on and online (no uptime guarantee), `COOKIE_SECURE=true`,
-only the web/API origin is tunnelled - never PostgreSQL, Redis or Ollama - and a temporary Quick
-Tunnel is not production hosting.
+See [deployment.md](deployment.md): production mode (`start-production.bat`) plus a Cloudflare Tunnel, ideally behind
+Cloudflare Access. The computer must stay on and online (no uptime guarantee). Only the web/API port is tunnelled -
+never PostgreSQL or Ollama. `PUBLIC_URL=https://…` turns on Secure cookies.

@@ -1,8 +1,10 @@
-# @careerpilot/integration-adapters (Phase 4+)
+# @careerpilot/integration-adapters (reserved)
 
-Not implemented yet. Planned: one adapter per job source, each mapping into the common `Job`
-model and declaring honestly what it can do (`OFFICIAL_API`, `PUBLIC_FEED`, `USER_ASSISTED`,
-`MANUAL_IMPORT`) and whether automated submission is permitted (default: **no**).
+The job-source adapters ship inside the API rather than in this package:
 
-Adapters must never bypass logins, CAPTCHAs, rate limits or platform terms. Where no permitted
-API exists (LinkedIn, Naukri), the adapter provides assisted search links and URL / description import.
+- `apps/backend/src/job-sources/` - public ATS feeds (`feeds.ts`), assisted LinkedIn/Naukri search links
+  (`assisted-search.ts`), URL / description import with an SSRF guard (`safe-fetch.ts`, `jsonld.ts`).
+- `apps/backend/src/email/` - Gmail and Google Calendar (your own OAuth client, explicit confirmation per action).
+
+Every adapter declares honestly what it can do; none bypasses logins, CAPTCHAs, rate limits or platform terms,
+and nothing is submitted automatically. This package is a placeholder with no code today.
