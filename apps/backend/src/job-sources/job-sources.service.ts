@@ -17,6 +17,7 @@ export const JOB_SOURCES = [
   { key: 'lever', name: 'Lever job boards', accessMethod: 'PUBLIC_FEED', baseUrl: 'https://api.lever.co', notes: 'Official public Postings API.' },
   { key: 'ashby', name: 'Ashby job boards', accessMethod: 'PUBLIC_FEED', baseUrl: 'https://api.ashbyhq.com', notes: 'Official public Job Posting API.' },
   { key: 'remotive', name: 'Remotive', accessMethod: 'PUBLIC_FEED', baseUrl: 'https://remotive.com', notes: 'Public remote-jobs API (attribution required, rate-limited).' },
+  { key: 'adzuna', name: 'Adzuna India', accessMethod: 'OFFICIAL_API', baseUrl: 'https://api.adzuna.com', notes: 'Official Jobs API with your own free key (developer.adzuna.com). Aggregates many Indian job sites; listings link to the original posting via Adzuna.' },
   { key: 'url_import', name: 'Job page import', accessMethod: 'MANUAL_IMPORT', baseUrl: null, notes: 'Public job pages imported by URL (schema.org JobPosting).' },
 ] as const;
 

@@ -34,7 +34,7 @@ export const BOARD_COLUMNS: { key: string; label: string; stages: ApplicationSta
 /** Stages the user can set by hand (awaiting approval is owned by the workflow). */
 export const MANUAL_STAGES: ApplicationStage[] = (Object.keys(STAGE_META) as ApplicationStage[]).filter((s) => s !== 'AWAITING_APPROVAL');
 
-export const PLATFORM_LABEL: Record<string, string> = { career_pages: 'Company careers page', linkedin: 'LinkedIn', naukri: 'Naukri', indeed: 'Indeed', foundit: 'Foundit', wellfound: 'Wellfound', glassdoor: 'Glassdoor', manual: 'Added by you' };
+export const PLATFORM_LABEL: Record<string, string> = { career_pages: 'Company careers page', adzuna: 'Adzuna', linkedin: 'LinkedIn', naukri: 'Naukri', indeed: 'Indeed', foundit: 'Foundit', wellfound: 'Wellfound', glassdoor: 'Glassdoor', manual: 'Added by you' };
 
 export type RecruiterInput = Partial<Pick<RecruiterInfo, 'name' | 'title' | 'email' | 'phone' | 'profileUrl' | 'companyName' | 'source' | 'notes'>>;
 

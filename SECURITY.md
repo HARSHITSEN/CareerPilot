@@ -13,7 +13,7 @@ This document lists the controls in place and how to report a problem.
 | CSRF | Double-submit token (`cp_csrf` cookie + `X-CSRF-Token` header) on every state-changing request; the Google OAuth callback is protected by a single-use, hashed, 10-minute `state` plus PKCE |
 | Input | Global `ValidationPipe` (whitelist + forbid unknown fields) on every DTO; uploads checked by magic bytes, size and type; text extraction runs in a sandboxed child process with memory/time limits |
 | Outbound requests | Job pages are fetched through an SSRF guard (no private/loopback addresses, redirect re-validation, size and time limits); sign-in-only sites are never fetched |
-| Secrets | OAuth client secrets and tokens are AES-256-GCM encrypted at rest and never returned by the API; `.env` is git-ignored; production refuses placeholder secrets |
+| Secrets | OAuth client secrets, tokens and the Adzuna API key are AES-256-GCM encrypted at rest and never returned by the API; `.env` is git-ignored; production refuses placeholder secrets |
 | Web app | Production mode (single loopback port) sends a strict CSP (no inline scripts, no third-party origins, `frame-ancestors 'none'`); Angular escapes all bindings; no `innerHTML` with untrusted content; static file serving rejects path traversal, NUL bytes and malformed URL encodings |
 | Email | Header-injection-safe MIME builder, explicit confirmation per email, 20 sends/day, blocked during emergency stop; unrelated mail is never stored |
 | AI | Local Ollama only; untrusted text (job descriptions, emails) is passed as delimited data with safety rules, and AI output is never executed or used to submit anything |

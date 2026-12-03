@@ -104,6 +104,7 @@ export class JobsComponent implements OnInit {
     { label: 'Lever boards', value: 'lever' },
     { label: 'Ashby boards', value: 'ashby' },
     { label: 'Remotive', value: 'remotive' },
+    { label: 'Adzuna India', value: 'adzuna' },
     { label: 'Job page import', value: 'url_import' },
     { label: 'Manual import', value: 'manual' },
   ];

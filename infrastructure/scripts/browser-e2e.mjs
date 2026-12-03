@@ -87,12 +87,12 @@ if (prod) {
   // Single-port production mode: the compiled API serves the production web build itself.
   console.log('> Starting API + web app (production single-port mode) on :4300');
   children.push(spawn(process.execPath, ['dist-e2e/main.js'], { cwd: backend, env: { ...apiEnv, PORT: '4300', SERVE_WEB_DIR: path.join(webOut, 'browser') }, stdio: ['ignore', 'ignore', 'inherit'] }));
-  if (!(await waitForPort(4300, 'API + web app', 120_000))) process.exit(1);
+  if (!(await waitForPort(4300, 'API + web app', 300_000))) process.exit(1);
 } else {
   console.log('> Starting API on :3100 and web app on :4300');
   children.push(spawn(process.execPath, ['dist-e2e/main.js'], { cwd: backend, env: apiEnv, stdio: ['ignore', 'ignore', 'inherit'] }));
   children.push(spawn(process.execPath, [path.join(root, 'infrastructure', 'scripts', 'static-proxy.mjs'), path.join(webOut, 'browser'), '4300', '3100'], { stdio: 'ignore' }));
-  if (!(await waitForPort(3100, 'API', 120_000)) || !(await waitForPort(4300, 'web app', 30_000))) process.exit(1);
+  if (!(await waitForPort(3100, 'API', 300_000)) || !(await waitForPort(4300, 'web app', 30_000))) process.exit(1);
 }
 
 console.log('> Running Playwright');

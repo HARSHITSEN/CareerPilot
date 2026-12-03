@@ -12,12 +12,11 @@ import { DiscoveryApi } from '../../core/api/discovery.api';
 import { errorMessage, errorMessages } from '../../core/http/api-error';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
-import { StatusPillComponent } from '../../shared/components/status-pill.component';
 
 @Component({
   selector: 'cp-referrals',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, ButtonModule, InputTextModule, SelectModule, TextareaModule, PageHeaderComponent, EmptyStateComponent, StatusPillComponent],
+  imports: [DatePipe, FormsModule, ButtonModule, InputTextModule, SelectModule, TextareaModule, PageHeaderComponent, EmptyStateComponent],
   template: `
     <cp-page-header title="Referrals" subtitle="Find people at a company through public searches in your own browser, record who you contact, and draft a polite request. Nothing is scraped and nothing is sent for you." />
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { FeedProviderKey, JobFeedInfo } from '@careerpilot/shared-types';
+import type { AdzunaKeyStatus, FeedProviderKey, JobFeedInfo } from '@careerpilot/shared-types';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -17,6 +17,7 @@ const PROVIDERS: { label: string; value: FeedProviderKey | null; hint: string }[
   { label: 'Lever board', value: 'LEVER', hint: 'Company name from jobs.lever.co/<name>' },
   { label: 'Ashby board', value: 'ASHBY', hint: 'Organisation from jobs.ashbyhq.com/<name>' },
   { label: 'Remotive (remote jobs)', value: 'REMOTIVE', hint: 'A short search, e.g. "angular"' },
+  { label: 'Adzuna India (all job sites)', value: 'ADZUNA', hint: 'e.g. "angular developer" or "angular developer @ Delhi"' },
 ];
 
 /** Automatic sources: official public job-board APIs that can be checked without logging in. */
@@ -32,9 +33,30 @@ const PROVIDERS: { label: string; value: FeedProviderKey | null; hint: string }[
       </header>
       <div class="flex flex-col gap-2.5 border-b border-line p-5">
         <p-select [options]="providers" [(ngModel)]="provider" optionLabel="label" optionValue="value" styleClass="w-full" ariaLabel="Source type" />
-        <input pInputText [(ngModel)]="token" [placeholder]="hint()" aria-label="Board link or name" class="w-full" (keydown.enter)="add()" />
+        @if (provider === 'ADZUNA' && !adzuna()?.configured) {
+          <div class="flex flex-col gap-2 rounded-lg border border-line p-3" data-testid="adzuna-key-form">
+            <p class="text-[12px] text-muted">
+              Adzuna searches many Indian job sites through its official API. Create a free key at
+              <a href="https://developer.adzuna.com/signup" target="_blank" rel="noopener noreferrer" class="text-primary underline">developer.adzuna.com</a>
+              (Dashboard → API Access Details), then paste the app ID and key. The key is stored encrypted on this PC and never shown again.
+            </p>
+            <input pInputText [(ngModel)]="appId" placeholder="Application ID" aria-label="Adzuna application ID" class="w-full" autocomplete="off" />
+            <input pInputText [(ngModel)]="appKey" placeholder="Application key" aria-label="Adzuna application key" class="w-full" type="password" autocomplete="off" />
+            <p-button label="Save Adzuna key" icon="pi pi-key" size="small" styleClass="w-full" [loading]="savingKey()" [disabled]="appId.trim().length < 4 || appKey.trim().length < 8" (onClick)="saveKey()" />
+          </div>
+        } @else {
+          @if (provider === 'ADZUNA') {
+            <p class="flex items-center justify-between text-[11.5px] text-faint">
+              <span>Adzuna key {{ adzuna()?.appIdHint }} saved</span>
+              <button type="button" class="text-danger underline" (click)="removeKey()">Remove key</button>
+            </p>
+          }
+          <input pInputText [(ngModel)]="token" [placeholder]="hint()" aria-label="Board link or name" class="w-full" (keydown.enter)="add()" />
+        }
         @if (error()) { <p-message severity="error" size="small" [text]="error()!" /> }
-        <p-button label="Add source" icon="pi pi-plus" size="small" styleClass="w-full" [loading]="adding()" [disabled]="token.trim().length < 2" (onClick)="add()" />
+        @if (provider !== 'ADZUNA' || adzuna()?.configured) {
+          <p-button label="Add source" icon="pi pi-plus" size="small" styleClass="w-full" [loading]="adding()" [disabled]="token.trim().length < 2" (onClick)="add()" />
+        }
       </div>
       <ul class="divide-y divide-line">
         @for (f of feeds(); track f.id) {
@@ -51,7 +73,7 @@ const PROVIDERS: { label: string; value: FeedProviderKey | null; hint: string }[
             </div>
           </li>
         } @empty {
-          <li class="px-5 py-5 text-center text-[12.5px] text-muted">No automatic sources yet. Add the careers boards of companies you'd like to work for, or a Remotive search for remote roles.</li>
+          <li class="px-5 py-5 text-center text-[12.5px] text-muted">No automatic sources yet. Add the careers boards of companies you'd like to work for, an Adzuna India search, or a Remotive search for remote roles.</li>
         }
       </ul>
     </section>
@@ -66,8 +88,12 @@ export class JobFeedsPanelComponent implements OnInit {
   protected readonly feeds = signal<JobFeedInfo[]>([]);
   protected readonly adding = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly adzuna = signal<AdzunaKeyStatus | null>(null);
+  protected readonly savingKey = signal(false);
   protected provider: FeedProviderKey | null = null;
   protected token = '';
+  protected appId = '';
+  protected appKey = '';
 
   protected hint(): string {
     return PROVIDERS.find((p) => p.value === this.provider)?.hint ?? '';
@@ -79,6 +105,29 @@ export class JobFeedsPanelComponent implements OnInit {
 
   load(): void {
     this.api.feeds().subscribe({ next: (f) => this.feeds.set(f), error: () => undefined });
+    this.api.adzunaKey().subscribe({ next: (k) => this.adzuna.set(k), error: () => undefined });
+  }
+
+  saveKey(): void {
+    this.savingKey.set(true);
+    this.error.set(null);
+    this.api.saveAdzunaKey({ appId: this.appId.trim(), appKey: this.appKey.trim() }).subscribe({
+      next: (k) => {
+        this.savingKey.set(false);
+        this.adzuna.set(k);
+        this.appId = '';
+        this.appKey = '';
+        this.toast.add({ severity: 'success', summary: 'Adzuna key saved', detail: 'Now add a search such as "angular developer".' });
+      },
+      error: (e: unknown) => {
+        this.savingKey.set(false);
+        this.error.set(errorMessages(e).join(' '));
+      },
+    });
+  }
+
+  removeKey(): void {
+    this.api.removeAdzunaKey().subscribe({ next: (k) => this.adzuna.set(k), error: (e: unknown) => this.toast.add({ severity: 'error', summary: errorMessage(e) }) });
   }
 
   add(): void {

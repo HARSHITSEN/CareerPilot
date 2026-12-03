@@ -30,7 +30,7 @@ export interface SelectionRules {
 /** Maps a job source to the platform keys users choose in automation settings. */
 export function platformOf(sourceKey: string): string {
   if (['greenhouse', 'lever', 'ashby', 'url_import', 'remotive'].includes(sourceKey)) return 'career_pages';
-  return sourceKey; // linkedin, naukri, indeed, foundit, wellfound, glassdoor, manual
+  return sourceKey; // adzuna, linkedin, naukri, indeed, foundit, wellfound, glassdoor, manual
 }
 
 export interface SelectionResult {
@@ -62,8 +62,8 @@ export function selectCandidates(jobs: CandidateJob[], r: SelectionRules): Selec
       continue;
     }
     const platform = platformOf(j.sourceKey);
-    // Company boards the user added themselves are always allowed.
-    if (platform !== 'manual' && platform !== 'career_pages' && r.preferredPlatforms.length && !r.preferredPlatforms.includes(platform)) {
+    // Company boards and searches the user added themselves are always allowed.
+    if (platform !== 'manual' && platform !== 'career_pages' && platform !== 'adzuna' && r.preferredPlatforms.length && !r.preferredPlatforms.includes(platform)) {
       skip(`Platform ${platform} is not in your preferred platforms`);
       continue;
     }

@@ -2,9 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { Throttle } from '@nestjs/throttler';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
-import type { AssistedPresetLinks, AssistedSearchLink, DiscoveryRunResult, JobDetail, JobFeedInfo, JobFilters, JobListItem, JobMatchResult, Paginated } from '@careerpilot/shared-types';
+import type { AdzunaKeyStatus, FeedProviderKey, AssistedPresetLinks, AssistedSearchLink, DiscoveryRunResult, JobDetail, JobFeedInfo, JobFilters, JobListItem, JobMatchResult, Paginated } from '@careerpilot/shared-types';
 import { AuthContext, CurrentUser } from '../common/decorators/current-user.decorator';
 import { JobFiltersDto } from '../profiles/dto/candidate-profile.dto';
+import { AdzunaKeyService } from './adzuna-key.service';
 import { DiscoveryService } from './discovery.service';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -12,9 +13,14 @@ const bool = ({ value }: { value: unknown }) => (value === 'true' ? true : value
 const PLATFORMS = ['linkedin', 'naukri', 'indeed', 'foundit', 'glassdoor', 'wellfound'] as const;
 
 class AddFeedDto {
-  @IsOptional() @IsIn(['GREENHOUSE', 'LEVER', 'ASHBY', 'REMOTIVE']) provider?: 'GREENHOUSE' | 'LEVER' | 'ASHBY' | 'REMOTIVE';
+  @IsOptional() @IsIn(['GREENHOUSE', 'LEVER', 'ASHBY', 'REMOTIVE', 'ADZUNA']) provider?: FeedProviderKey;
   @Transform(trim) @IsString() @MinLength(2) @MaxLength(300) token!: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(120) label?: string;
+}
+
+class AdzunaKeyDto {
+  @Transform(trim) @IsString() @MinLength(4) @MaxLength(64) appId!: string;
+  @Transform(trim) @IsString() @MinLength(8) @MaxLength(128) appKey!: string;
 }
 
 class UpdateFeedDto {
@@ -58,7 +64,27 @@ class AssistedQuery {
 
 @Controller()
 export class DiscoveryController {
-  constructor(private readonly discovery: DiscoveryService) {}
+  constructor(
+    private readonly discovery: DiscoveryService,
+    private readonly adzuna: AdzunaKeyService,
+  ) {}
+
+  // ---- Adzuna API key (the user's own free key; never returned)
+  @Get('discovery/adzuna-key')
+  adzunaKey(@CurrentUser() u: AuthContext): Promise<AdzunaKeyStatus> {
+    return this.adzuna.status(u.userId);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('discovery/adzuna-key')
+  saveAdzunaKey(@CurrentUser() u: AuthContext, @Body() dto: AdzunaKeyDto): Promise<AdzunaKeyStatus> {
+    return this.adzuna.save(u.userId, dto);
+  }
+
+  @Delete('discovery/adzuna-key')
+  removeAdzunaKey(@CurrentUser() u: AuthContext): Promise<AdzunaKeyStatus> {
+    return this.adzuna.remove(u.userId);
+  }
 
   // ---- automatic sources
   @Get('discovery/feeds')

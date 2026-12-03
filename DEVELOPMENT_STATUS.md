@@ -17,6 +17,19 @@ _Last updated: 2026-12-01 · Current phase: **10 - Reliability & production (com
 | 9 | Referrals, negotiation, skill gaps, learning roadmap, analytics | ✅ Complete |
 | 10 | Hardening, security audit, performance, Cloudflare Tunnel, production serving | ✅ Complete |
 
+## Post-release improvements (2026-12-02)
+
+- **Adzuna India source:** an official job-search API that aggregates many Indian job sites. You create a free key at
+  developer.adzuna.com and paste it once on Job Discovery (verified with a test search, stored AES-256-GCM encrypted,
+  never returned by the API). Searches like `angular developer` or `angular developer @ Delhi` fetch the newest 100 jobs
+  from the last 30 days. Adzuna's estimated salaries are discarded (only published salaries are stored), and its
+  click-tracked links are never fetched automatically.
+- **Stricter discovery relevance:** target titles match whole words ("UI" no longer matches "Build" or "Quality");
+  titles from another discipline (QA/test, data, Python/Java/Rails, DevOps, design, sales, …) are dropped unless that
+  discipline is one of your own skills; generic titles ("Full-Stack Developer") need one of your role words *and* 3+ of
+  your skills in the description.
+- **Schedule:** lowering "Search every (hours)" now pulls the next run in immediately instead of waiting for the old slot.
+
 ## Completed (Phase 10)
 
 - **Production single-port mode** (`start-production.bat`): builds the web app and API, applies migrations and serves both
@@ -84,7 +97,7 @@ _Last updated: 2026-12-01 · Current phase: **10 - Reliability & production (com
 
 ## Completed (Phase 4)
 
-- **Automatic sources (official public APIs):** Greenhouse Job Board API, Lever Postings API, Ashby Job Posting API (per watched company) and the Remotive remote-jobs API. Add a source by careers link (`boards.greenhouse.io/…`, `jobs.lever.co/…`, `jobs.ashbyhq.com/…`) or by name; each is verified by fetching it once. Sources can be enabled or disabled, show the last run and last error, and are stored in the new `JobFeed` table.
+- **Automatic sources (official public APIs):** Greenhouse Job Board API, Lever Postings API, Ashby Job Posting API (per watched company) and the Remotive remote-jobs API, and (since 2026-12-02) Adzuna India with your own free key. Add a source by careers link (`boards.greenhouse.io/…`, `jobs.lever.co/…`, `jobs.ashbyhq.com/…`) or by name; each is verified by fetching it once. Sources can be enabled or disabled, show the last run and last error, and are stored in the new `JobFeed` table.
 - **Discovery runs:** "Find jobs now" checks every enabled source. Jobs are kept only if relevant to your target roles, keywords or at least 3 of your skills (big company boards don't flood the feed). Each run is recorded as an `AutomationExecution`, creates a notification for new jobs, and is limited to one run per 2 minutes. A failing source is reported without stopping the others.
 - **Duplicate handling:** the same title + company + location is one job, and identical text at the same company is a duplicate listing (kept once). Removed or deleted jobs are never revived by later runs. Identical text at *different* companies is kept, to be flagged by ghost-job detection in Phase 5.
 - **Import by URL:** reads schema.org JobPosting data (title, company, location, remote flag, employment type, INR salary per year or month, posted date, expiry) from public job pages. Expired, removed and unstructured pages get honest messages. LinkedIn, Naukri, Indeed and Glassdoor links are refused with "paste the description instead", because those sites require sign-in.
@@ -146,10 +159,10 @@ _Last updated: 2026-12-01 · Current phase: **10 - Reliability & production (com
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Backend unit (Jest) | 162 | `npm run test -w @careerpilot/backend` |
-| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar, production single-port serving) | 102 | `npm run test:e2e -w @careerpilot/backend` |
+| Backend unit (Jest) | 166 | `npm run test -w @careerpilot/backend` |
+| Backend e2e (Supertest, real PostgreSQL test DB, real PDF/DOCX files, fake job-board, Ollama and Wikipedia servers, fake Google OAuth/Gmail/Calendar, production single-port serving, fake Adzuna API) | 106 | `npm run test:e2e -w @careerpilot/backend` |
 | Frontend unit (Vitest) | 46 | `npm run test -w @careerpilot/frontend` |
-| Browser E2E (Playwright, isolated stack) | 37 (35 in dev mode + 2 production-only) | `npm run test:browser` · `npm run test:browser -- --prod` |
+| Browser E2E (Playwright, isolated stack) | 38 (36 in dev mode + 2 production-only) | `npm run test:browser` · `npm run test:browser -- --prod` |
 
 Covered (Phase 2): resume parsing (contact/skills/roles/education/projects/certs, sparse input, no invented data), upload validation (consent, magic bytes, legacy .doc, renamed executables, size limit, duplicates, image-only PDFs), filename sanitisation, per-user isolation of resumes/presets/profile, master switching and file deletion on disk, profile section replacement and validation, preference ranges and weight totals, default filters, suggested strategies, onboarding completion, entry-redirect guards, review merge logic, and the full first-run browser journey (fresh install → signup → onboarding → PDF upload → review → dashboard).
 

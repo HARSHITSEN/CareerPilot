@@ -66,3 +66,19 @@ test('Naukri page builds assisted searches with filters', async ({ page }) => {
   await expect(link).toHaveAttribute('href', /naukri\.com\/angular-developer-jobs-in-pune/);
   await expect(link).toHaveAttribute('target', '_blank');
 });
+
+test('Adzuna source asks for the user\'s own free key before a search can be added', async ({ page }) => {
+  await page.goto('/jobs');
+  await page.getByRole('combobox', { name: 'Source type' }).click();
+  await page.getByRole('option', { name: 'Adzuna India (all job sites)' }).click();
+  const form = page.getByTestId('adzuna-key-form');
+  await expect(form).toBeVisible();
+  await expect(form.getByRole('link', { name: 'developer.adzuna.com' })).toHaveAttribute('href', 'https://developer.adzuna.com/signup');
+  await expect(page.getByRole('button', { name: 'Add source' })).toHaveCount(0); // no search without a key
+  const save = page.getByRole('button', { name: 'Save Adzuna key' });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Adzuna application ID').fill('abcd1234');
+  await page.getByLabel('Adzuna application key').fill('0123456789abcdef');
+  await expect(save).toBeEnabled();
+  await expect(page.getByLabel('Adzuna application key')).toHaveAttribute('type', 'password');
+});

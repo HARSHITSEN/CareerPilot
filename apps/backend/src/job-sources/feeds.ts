@@ -1,7 +1,7 @@
 import type { FeedProvider } from '../generated/prisma/client';
 import { htmlToText } from './html';
 import type { SourceJob } from './jsonld';
-import { safeFetchJson } from './safe-fetch';
+import { SafeFetchError, safeFetchJson } from './safe-fetch';
 
 /**
  * Official public job-board APIs. Each returns jobs in the common SourceJob shape.
@@ -9,12 +9,14 @@ import { safeFetchJson } from './safe-fetch';
  *  - Lever Postings API:        https://github.com/lever/postings-api
  *  - Ashby Job Posting API:     https://developers.ashbyhq.com/docs/public-job-posting-api
  *  - Remotive public API:       https://remotive.com/api-documentation (attribution, light use)
+ *  - Adzuna Jobs API (India):   https://developer.adzuna.com (free key created by the user; listings link back to Adzuna)
  */
 const OFFICIAL: Record<FeedProvider, string> = {
   GREENHOUSE: 'https://boards-api.greenhouse.io',
   LEVER: 'https://api.lever.co',
   ASHBY: 'https://api.ashbyhq.com',
   REMOTIVE: 'https://remotive.com',
+  ADZUNA: 'https://api.adzuna.com',
 };
 
 /** Tests may point a provider at a local fake server. Never honoured outside NODE_ENV=test. */
@@ -35,7 +37,17 @@ export interface FeedResult {
   jobs: SourceJob[];
 }
 
-export async function fetchFeed(provider: FeedProvider, token: string): Promise<FeedResult> {
+/** Credentials for sources that need the user's own API key. */
+export interface FeedCredentials {
+  adzuna?: AdzunaKey | null;
+}
+
+export interface AdzunaKey {
+  appId: string;
+  appKey: string;
+}
+
+export async function fetchFeed(provider: FeedProvider, token: string, creds: FeedCredentials = {}): Promise<FeedResult> {
   switch (provider) {
     case 'GREENHOUSE':
       return greenhouse(token);
@@ -45,6 +57,9 @@ export async function fetchFeed(provider: FeedProvider, token: string): Promise<
       return ashby(token);
     case 'REMOTIVE':
       return remotive(token);
+    case 'ADZUNA':
+      if (!creds.adzuna) throw new SafeFetchError('Add your free Adzuna API key on the Job Discovery page to use this source.');
+      return adzuna(token, creds.adzuna);
   }
 }
 
@@ -170,6 +185,72 @@ async function remotive(query: string): Promise<FeedResult> {
       salaryMaxLpa: null,
     })),
   };
+}
+
+/** "angular developer" or "angular developer @ Delhi" -> search words + optional location (India-wide when empty). */
+export function parseAdzunaSearch(token: string): { what: string; where: string | null } {
+  const [what, where] = token.split('@').map((p) => p.trim());
+  return { what: what ?? '', where: where ? where : null };
+}
+
+interface AdzunaJob {
+  id: string | number;
+  title: string;
+  description?: string;
+  redirect_url: string;
+  created?: string;
+  company?: { display_name?: string };
+  location?: { display_name?: string };
+  contract_time?: string;
+  contract_type?: string;
+  salary_min?: number;
+  salary_max?: number;
+  salary_is_predicted?: string | number;
+}
+
+const ADZUNA_PAGES = 2;
+const ADZUNA_PAGE_SIZE = 50;
+
+/**
+ * Adzuna India search (newest first, last 30 days, up to 100 jobs). Adzuna returns a description snippet and a
+ * redirect link to the original posting. Estimated salaries (salary_is_predicted) are discarded - only salaries
+ * the employer published are kept.
+ */
+async function adzuna(token: string, key: AdzunaKey): Promise<FeedResult> {
+  const { what, where } = parseAdzunaSearch(token);
+  const jobs: SourceJob[] = [];
+  for (let page = 1; page <= ADZUNA_PAGES; page++) {
+    const params = new URLSearchParams({ app_id: key.appId, app_key: key.appKey, results_per_page: String(ADZUNA_PAGE_SIZE), what, max_days_old: '30', sort_by: 'date', 'content-type': 'application/json' });
+    if (where) params.set('where', where);
+    let data: { results?: AdzunaJob[] };
+    try {
+      data = await safeFetchJson<{ results?: AdzunaJob[] }>(`${base('ADZUNA')}/v1/api/jobs/in/search/${page}?${params.toString()}`);
+    } catch (e) {
+      if (e instanceof SafeFetchError && (e.status === 401 || e.status === 403)) throw new SafeFetchError('Adzuna rejected the API key - check the app ID and key on the Job Discovery page.', e.status);
+      throw e;
+    }
+    const results = data.results ?? [];
+    for (const j of results) {
+      const estimated = String(j.salary_is_predicted ?? '0') === '1';
+      jobs.push({
+        externalId: String(j.id),
+        title: htmlToText(j.title ?? '').trim(),
+        company: j.company?.display_name?.trim() || null,
+        location: j.location?.display_name ?? null,
+        workMode: /remote|work from home|wfh/i.test(`${j.title} ${j.location?.display_name ?? ''}`) ? 'REMOTE' : null,
+        employmentType: j.contract_time === 'full_time' ? 'FULL_TIME' : j.contract_time === 'part_time' ? 'PART_TIME' : j.contract_type === 'contract' ? 'CONTRACT' : null,
+        description: htmlToText(j.description ?? ''),
+        url: j.redirect_url,
+        applyUrl: j.redirect_url,
+        postedAt: toDate(j.created),
+        validThrough: null,
+        salaryMinLpa: !estimated && j.salary_min ? Math.round((j.salary_min / 100_000) * 100) / 100 : null,
+        salaryMaxLpa: !estimated && j.salary_max ? Math.round((j.salary_max / 100_000) * 100) / 100 : null,
+      });
+    }
+    if (results.length < ADZUNA_PAGE_SIZE) break;
+  }
+  return { company: null, jobs };
 }
 
 /** Accepts a board token or a careers URL and returns the provider + token. */

@@ -101,6 +101,10 @@ export class VerificationService {
     } catch {
       return { status: null, ok: false, expiredText: null, skippedReason: 'The job link is not a valid URL.', url };
     }
+    // Adzuna links are click-tracked redirects: never fetched automatically (being in Adzuna's latest results is the signal).
+    if (/(^|\.)adzuna\.[a-z.]+$/i.test(host)) {
+      return { status: null, ok: false, expiredText: null, skippedReason: 'Adzuna listing - open the link to see the original posting.', url };
+    }
     if (SIGN_IN_HOSTS.test(host)) {
       return { status: null, ok: false, expiredText: null, skippedReason: `${host.replace(/^www\./, '')} requires signing in, so the link can't be checked automatically. Open it to confirm the job is still open.`, url };
     }

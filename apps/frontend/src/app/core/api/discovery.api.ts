@@ -1,12 +1,21 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { AssistedPresetLinks, AssistedSearchLink, DiscoveryRunResult, FeedProviderKey, JobDetail, JobFeedInfo, JobFilters, JobListItem, JobListQuery, JobMatchResult, Paginated } from '@careerpilot/shared-types';
+import type { AdzunaKeyStatus, AssistedPresetLinks, AssistedSearchLink, DiscoveryRunResult, FeedProviderKey, JobDetail, JobFeedInfo, JobFilters, JobListItem, JobListQuery, JobMatchResult, Paginated } from '@careerpilot/shared-types';
 
 @Injectable({ providedIn: 'root' })
 export class DiscoveryApi {
   private readonly http = inject(HttpClient);
 
+  adzunaKey(): Observable<AdzunaKeyStatus> {
+    return this.http.get<AdzunaKeyStatus>('/api/discovery/adzuna-key');
+  }
+  saveAdzunaKey(body: { appId: string; appKey: string }): Observable<AdzunaKeyStatus> {
+    return this.http.post<AdzunaKeyStatus>('/api/discovery/adzuna-key', body);
+  }
+  removeAdzunaKey(): Observable<AdzunaKeyStatus> {
+    return this.http.delete<AdzunaKeyStatus>('/api/discovery/adzuna-key');
+  }
   feeds(): Observable<JobFeedInfo[]> {
     return this.http.get<JobFeedInfo[]>('/api/discovery/feeds');
   }

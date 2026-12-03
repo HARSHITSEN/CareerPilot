@@ -524,7 +524,13 @@ export interface ResumeVersionInfo {
 }
 
 // ---------- Job discovery (Phase 4) ----------
-export type FeedProviderKey = 'GREENHOUSE' | 'LEVER' | 'ASHBY' | 'REMOTIVE';
+export type FeedProviderKey = 'GREENHOUSE' | 'LEVER' | 'ASHBY' | 'REMOTIVE' | 'ADZUNA';
+
+/** The user's Adzuna API key status - the key itself is never returned. */
+export interface AdzunaKeyStatus {
+  configured: boolean;
+  appIdHint: string | null;
+}
 
 export interface JobFeedInfo {
   id: string;

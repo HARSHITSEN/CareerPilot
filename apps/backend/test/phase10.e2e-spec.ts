@@ -90,6 +90,19 @@ describe('Phase 10: production serving & reliability (e2e)', () => {
     expect((await request(srv).post('/dashboard')).text ?? '').not.toContain('<app-root>');
   });
 
+  it('a shorter search interval pulls the next scheduled run in, a longer one never pushes it out', async () => {
+    const c = await new Client(app).init();
+    await c.signup('sched@example.com');
+    const user = await prisma.user.findFirstOrThrow({ where: { email: 'sched@example.com' } });
+    const far = new Date(Date.now() + 12 * 3600_000);
+    await prisma.automationConfig.update({ where: { userId: user.id }, data: { searchFrequencyHours: 12, nextScheduledRunAt: far } });
+    expect((await c.send('put', '/api/automation/settings', { searchFrequencyHours: 4 })).status).toBe(200);
+    const next = (await prisma.automationConfig.findUniqueOrThrow({ where: { userId: user.id } })).nextScheduledRunAt!.getTime();
+    expect(Math.abs(next - (Date.now() + 4 * 3600_000))).toBeLessThan(60_000);
+    expect((await c.send('put', '/api/automation/settings', { searchFrequencyHours: 24 })).status).toBe(200);
+    expect((await prisma.automationConfig.findUniqueOrThrow({ where: { userId: user.id } })).nextScheduledRunAt!.getTime()).toBe(next);
+  });
+
   it('health reports the PostgreSQL task queue; Redis and Ollama are optional', async () => {
     const c = await new Client(app).init();
     await c.signup('ops@example.com');

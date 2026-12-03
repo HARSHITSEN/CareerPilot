@@ -1278,9 +1278,10 @@ enum FeedProvider {
   LEVER
   ASHBY
   REMOTIVE
+  ADZUNA
 }
 
-/// An automatic job source: a company's public ATS board (token) or a Remotive search (token = query)
+/// An automatic job source: a company's public ATS board (token), a Remotive search (token = query) or an Adzuna India search (token = "query" or "query @ location")
 model JobFeed {
   id            String       @id @default(cuid())
   userId        String

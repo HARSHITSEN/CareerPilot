@@ -119,7 +119,13 @@ export class AutomationService {
     const daily = dto.dailyApplicationLimit ?? cfg.dailyApplicationLimit;
     const weekly = dto.weeklyApplicationLimit ?? cfg.weeklyApplicationLimit;
     if (weekly < daily) throw new BadRequestException('Weekly application limit must be at least the daily limit');
-    await this.prisma.automationConfig.update({ where: { userId }, data: dto });
+    // A shorter search interval takes effect now: pull the next scheduled run in (never push it later).
+    let nextScheduledRunAt: Date | undefined;
+    if (dto.searchFrequencyHours && cfg.nextScheduledRunAt) {
+      const sooner = new Date(Date.now() + dto.searchFrequencyHours * 3_600_000);
+      if (sooner < cfg.nextScheduledRunAt) nextScheduledRunAt = sooner;
+    }
+    await this.prisma.automationConfig.update({ where: { userId }, data: { ...dto, ...(nextScheduledRunAt ? { nextScheduledRunAt } : {}) } });
     await this.audit.record({ userId, action: 'automation.settings_updated', source: 'USER', result: 'SUCCESS', metadata: { ...dto } });
     return this.status(userId);
   }

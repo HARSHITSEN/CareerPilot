@@ -7,10 +7,10 @@ import { MatchingService, sanitizeJobText, toResult } from '../job-matching/matc
 import { tokens } from '../job-matching/match-engine';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { findKnownSkills } from '../resumes/parser/skill-dictionary';
-import { titleMatches } from './relevance';
+import { makeRelevance } from './relevance';
 import { buildAssistedLinks } from './assisted-search';
-import { fetchFeed, parseBoardInput } from './feeds';
+import { type FeedCredentials, fetchFeed, parseAdzunaSearch, parseBoardInput } from './feeds';
+import { AdzunaKeyService } from './adzuna-key.service';
 import { extractJobPosting, SourceJob } from './jsonld';
 import type { JobSourceKey } from './job-sources.service';
 import { safeFetch, SafeFetchError } from './safe-fetch';
@@ -21,7 +21,10 @@ import { htmlToText } from './html';
 const MAX_FEEDS = 30;
 const MAX_JOBS_PER_FEED = 60;
 const MIN_RUN_INTERVAL_MS = 2 * 60_000;
-const PROVIDER_SOURCE: Record<FeedProvider, JobSourceKey> = { GREENHOUSE: 'greenhouse', LEVER: 'lever', ASHBY: 'ashby', REMOTIVE: 'remotive' };
+const PROVIDER_SOURCE: Record<FeedProvider, JobSourceKey> = { GREENHOUSE: 'greenhouse', LEVER: 'lever', ASHBY: 'ashby', REMOTIVE: 'remotive', ADZUNA: 'adzuna' };
+/** A company's own board: a job missing from it has been removed by the company. Search feeds (Remotive, Adzuna) are not. */
+const isCompanyBoard = (p: FeedProvider) => p === 'GREENHOUSE' || p === 'LEVER' || p === 'ASHBY';
+const SEARCH_LABEL: Partial<Record<FeedProvider, string>> = { REMOTIVE: 'Remotive', ADZUNA: 'Adzuna India' };
 const BLOCKED_HOSTS = /(^|\.)(linkedin\.com|naukri\.com|indeed\.(com|co\.in)|glassdoor\.(com|co\.in))$/i;
 
 type JobRow = Prisma.JobGetPayload<{ include: { source: true; match: true; description: true } }>;
@@ -37,6 +40,7 @@ export class DiscoveryService {
     private readonly audit: AuditLogService,
     private readonly notifications: NotificationsService,
     private readonly verification: VerificationService,
+    private readonly adzunaKeys: AdzunaKeyService,
   ) {}
 
   // ---------------- feeds ----------------
@@ -46,28 +50,35 @@ export class DiscoveryService {
     return rows.map(toFeed);
   }
 
-  /** Adds a company board (token or careers URL) or a Remotive search. Verified by fetching it once. */
+  /** Adds a company board (token or careers URL), a Remotive search or an Adzuna India search. Verified by fetching it once. */
   async addFeed(userId: string, input: { provider?: FeedProvider; token: string; label?: string }): Promise<JobFeedInfo> {
     let provider = input.provider;
     let token = input.token.trim();
     const parsed = parseBoardInput(token);
     if (parsed) ({ provider, token } = parsed);
     if (!provider) throw new BadRequestException('Choose the board type, or paste a boards.greenhouse.io / jobs.lever.co / jobs.ashbyhq.com link.');
-    if (provider !== 'REMOTIVE' && !/^[\w.-]{1,80}$/.test(token)) throw new BadRequestException('That board name contains invalid characters.');
+    if (isCompanyBoard(provider) && !/^[\w.-]{1,80}$/.test(token)) throw new BadRequestException('That board name contains invalid characters.');
     if (provider === 'REMOTIVE' && (token.length < 2 || token.length > 80)) throw new BadRequestException('Enter a short search such as "angular".');
+    if (provider === 'ADZUNA') {
+      token = token.replace(/\s+/g, ' ').replace(/\s*@\s*/, ' @ ');
+      const { what, where } = parseAdzunaSearch(token);
+      if (what.length < 2 || what.length > 80 || (where?.length ?? 0) > 60) throw new BadRequestException('Enter a search such as "angular developer" or "angular developer @ Delhi".');
+    }
+    const creds: FeedCredentials = provider === 'ADZUNA' ? { adzuna: await this.adzunaKeys.key(userId) } : {};
+    if (provider === 'ADZUNA' && !creds.adzuna) throw new BadRequestException('Add your free Adzuna API key first (developer.adzuna.com), then add the search.');
     if ((await this.prisma.jobFeed.count({ where: { userId } })) >= MAX_FEEDS) throw new BadRequestException(`Up to ${MAX_FEEDS} sources are allowed.`);
     if (await this.prisma.jobFeed.findUnique({ where: { userId_provider_token: { userId, provider, token } } })) throw new ConflictException('This source is already added.');
 
     let company: string | null = null;
     let count = 0;
     try {
-      const r = await fetchFeed(provider, token);
+      const r = await fetchFeed(provider, token, creds);
       company = r.company;
       count = r.jobs.length;
     } catch (e) {
       throw new BadRequestException(e instanceof SafeFetchError ? `Could not verify this source: ${e.message}` : 'Could not verify this source.');
     }
-    const label = (input.label?.trim() || (provider === 'REMOTIVE' ? `Remotive: ${token}` : `${company ?? token} (${provider.toLowerCase()})`)).slice(0, 120);
+    const label = (input.label?.trim() || (SEARCH_LABEL[provider] ? `${SEARCH_LABEL[provider]}: ${token}` : `${company ?? token} (${provider.toLowerCase()})`)).slice(0, 120);
     const row = await this.prisma.jobFeed.create({ data: { userId, provider, token, label, lastFound: count } });
     await this.audit.record({ userId, action: 'job_feed.added', source: 'USER', result: 'SUCCESS', metadata: { provider, token } });
     return toFeed(row);
@@ -97,24 +108,25 @@ export class DiscoveryService {
     const feeds = await this.prisma.jobFeed.findMany({ where: { userId, enabled: true, ...(opts.feedIds?.length ? { id: { in: opts.feedIds } } : {}) } });
     const execution = await this.prisma.automationExecution.create({ data: { userId, trigger: opts.trigger ?? 'DISCOVERY', status: 'RUNNING' } });
     const relevance = await this.relevance(userId);
+    const creds: FeedCredentials = feeds.some((f) => f.provider === 'ADZUNA') ? { adzuna: await this.adzunaKeys.key(userId) } : {};
     const results: DiscoveryFeedResult[] = [];
 
     for (const feed of feeds) {
       const r: DiscoveryFeedResult = { feedId: feed.id, label: feed.label, fetched: 0, relevant: 0, created: 0, updated: 0, duplicates: 0, error: null };
       try {
-        const { jobs, company } = await fetchFeed(feed.provider, feed.token);
+        const { jobs, company } = await fetchFeed(feed.provider, feed.token, creds);
         r.fetched = jobs.length;
         const relevant = jobs.filter((j) => relevance(j)).slice(0, MAX_JOBS_PER_FEED);
         r.relevant = relevant.length;
         for (const j of relevant) {
-          const outcome = await this.ingest(userId, PROVIDER_SOURCE[feed.provider], { ...j, company: j.company ?? company ?? feed.label.replace(/\s*\(.*\)$/, '') }, feed.id, feed.provider !== 'REMOTIVE');
+          const outcome = await this.ingest(userId, PROVIDER_SOURCE[feed.provider], { ...j, company: j.company ?? company ?? feed.label.replace(/\s*\(.*\)$/, '') }, feed.id, isCompanyBoard(feed.provider));
           r[outcome]++;
         }
         const runStartedAt = startedAt;
         await this.prisma.jobFeed.update({ where: { id: feed.id }, data: { lastRunAt: new Date(), lastSuccessAt: new Date(), lastError: null, lastFound: r.relevant } });
         // Jobs this board listed before but not in this run were removed by the company -> re-verify (closed).
         const gone = await this.prisma.job.findMany({ where: { userId, feedId: feed.id, deletedAt: null, status: 'ACTIVE', lastSeenAt: { lt: runStartedAt } }, select: { id: true } });
-        for (const g of gone) await this.verification.verifyJob(userId, g.id, { removedFromOfficialBoard: feed.provider !== 'REMOTIVE' });
+        for (const g of gone) await this.verification.verifyJob(userId, g.id, { removedFromOfficialBoard: isCompanyBoard(feed.provider) });
       } catch (e) {
         r.error = e instanceof SafeFetchError ? e.message : 'Unexpected error while reading this source.';
         if (!(e instanceof SafeFetchError)) this.logger.error(`Feed ${feed.id} failed`, e instanceof Error ? e.stack : String(e));
@@ -195,13 +207,8 @@ export class DiscoveryService {
         .flatMap((t) => tokens(t.replace(/\b(senior|sr|junior|jr|lead|principal|staff)\b/gi, '')))
         .filter((w) => !['developer', 'engineer', 'software', 'manager'].includes(w)),
     );
-    const mine = new Set(skills.map((s) => s.name.toLowerCase()));
     const keywords = (prefs?.keywords ?? []).map((k) => k.toLowerCase());
-    return (j) => {
-      if (titleMatches(j.title, roleWords, keywords)) return true;
-      const found = findKnownSkills(`${j.title}\n${j.description.slice(0, 6000)}`).filter((s) => mine.has(s.name.toLowerCase()));
-      return found.length >= 3 || (roleWords.size === 0 && mine.size === 0);
-    };
+    return makeRelevance({ roleWords, keywords, skills: skills.map((s) => s.name) });
   }
 
   // ---------------- URL import ----------------

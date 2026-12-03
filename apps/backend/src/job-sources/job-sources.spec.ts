@@ -3,7 +3,7 @@ import { parseBoardInput } from './feeds';
 import { htmlToText } from './html';
 import { extractJobPosting } from './jsonld';
 import { isPrivateIp, safeFetch } from './safe-fetch';
-import { titleMatches } from './relevance';
+import { makeRelevance, titleMatches } from './relevance';
 
 describe('SSRF protection', () => {
   it.each(['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.1.10', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '224.0.0.1'])('%s is private', (ip) => {
@@ -126,5 +126,33 @@ describe('titleMatches (discovery relevance)', () => {
     expect(titleMatches('Java Developer - Immediate Joiner', [], ['immediate joiner'])).toBe(true);
     expect(titleMatches('JavaScript Developer', [], ['java'])).toBe(false);
     expect(titleMatches('Node.js Developer', [], ['node.js'])).toBe(true);
+  });
+});
+
+describe('makeRelevance (discovery filter)', () => {
+  const rel = makeRelevance({
+    roleWords: new Set(['angular', 'frontend', 'ui']),
+    keywords: [],
+    skills: ['Angular', 'TypeScript', 'RxJS', 'HTML', 'CSS', 'Git', 'SQL', 'REST APIs', 'JavaScript', 'PHP'],
+  });
+  const generic = 'We use Git, SQL, REST APIs, JavaScript and HTML across services.';
+  it('keeps target titles, but not QA / design / manager versions of them', () => {
+    expect(rel({ title: 'Angular Developer', description: '' })).toBe(true);
+    expect(rel({ title: 'Frontend Engineer, Data Visualization', description: '' })).toBe(true);
+    expect(rel({ title: 'Frontend QA Engineer', description: '' })).toBe(false);
+    expect(rel({ title: 'UI/UX Designer', description: '' })).toBe(false);
+  });
+  it('drops other disciplines even when the description lists many shared skills', () => {
+    for (const title of ['Quality Analyst', 'Python SDE-III', 'Senior Data Engineer', 'Tech Lead Full-Stack Rails Engineer', 'Agent Developer Test III']) {
+      expect(rel({ title, description: `${generic} Angular frontend.` })).toBe(false);
+    }
+  });
+  it('keeps generic titles only when the description names a target role word and 3+ skills', () => {
+    expect(rel({ title: 'Full-Stack Developer', description: `${generic} The UI is built in Angular with RxJS.` })).toBe(true);
+    expect(rel({ title: 'Full-Stack Developer', description: generic })).toBe(false); // shared skills, but no Angular/frontend
+    expect(rel({ title: 'Software Engineer', description: 'Angular.' })).toBe(false); // role word but too few skills
+  });
+  it('keeps a discipline the user actually has (PHP developer keeps PHP roles)', () => {
+    expect(rel({ title: 'PHP Developer', description: `${generic} Angular frontend.` })).toBe(true);
   });
 });

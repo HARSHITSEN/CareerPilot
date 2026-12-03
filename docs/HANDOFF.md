@@ -39,3 +39,6 @@ _Updated: 2026-12-01 · **All 10 phases complete** (branches phase-4 … phase-1
   `infrastructure/scripts/start-production.mjs`, health task-queue check, docs/deployment.md, SECURITY.md.
   Browser suite in production mode: `node infrastructure/scripts/browser-e2e.mjs --prod` (E2E_PROD=1 enables e2e/09-production).
   No inline scripts allowed in index.html (CSP) - put startup code in `public/*.js`.
+- **After Phase 10 (2026-12-02):** Adzuna India feed (`feeds.ts` adzuna(), key in `adzuna-key.service.ts`, PlatformConnection
+  'adzuna', migration `20261202120000_adzuna_feed`); relevance rules in `job-sources/relevance.ts` (`makeRelevance`);
+  e2e `test/adzuna.e2e-spec.ts` uses a fake Adzuna server (FEED_BASE_ADZUNA).
