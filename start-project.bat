@@ -36,7 +36,7 @@ call npm run prisma:migrate -w @careerpilot/backend >nul || goto :fail
 
 echo  [..] Starting API on http://127.0.0.1:3000
 start "CareerPilot API" cmd /k "npm run start:dev -w @careerpilot/backend"
-node infrastructure\scripts\wait-for-port.mjs 3000 API 180 || goto :fail
+node infrastructure\scripts\wait-for-port.mjs 3000 API 420 || goto :fail
 
 node infrastructure\scripts\clear-stale-cache.mjs
 echo  [..] Starting web app on http://localhost:4200
